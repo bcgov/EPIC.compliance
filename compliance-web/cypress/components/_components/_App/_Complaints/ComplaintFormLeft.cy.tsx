@@ -92,6 +92,10 @@ describe("ComplaintFormLeft Component", () => {
     cy.get('input[name="initialResponseDate"]').parent().find("button").click();
     cy.get(".MuiPickersDay-root").contains("16").click();
     cy.get('input[name="initialResponseDate"]').should("contain.value", "16");
+    // Let the first picker's popper finish closing: while it fades out its
+    // calendar is still in the DOM, so the day query below can match it and
+    // set the initial response date instead of the final one
+    cy.get(".MuiPickersPopper-root").should("not.exist");
 
     cy.get('input[name="finalResponseDate"]').parent().find("button").click();
     cy.get(".MuiPickersDay-root").contains("20").click();
