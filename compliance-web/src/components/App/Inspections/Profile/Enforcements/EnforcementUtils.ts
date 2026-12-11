@@ -334,8 +334,14 @@ export const ENFORCEMENT_MESSAGES = {
   WARNING_LETTER_ISSUED: "Warning letter issued",
 } as const;
 
-// Amounts shown read-only (AP card, disabled AP fields) use thousands separators ("1,000").
-export const formatAmount = (value: unknown) =>
-  value === "" || value == null || isNaN(Number(value))
-    ? ""
-    : Number(value).toLocaleString("en-CA", { maximumFractionDigits: 2 });
+// Amounts shown read-only (AP card, disabled AP fields) use thousands separators:
+// whole dollars drop the cents ("1,000"), anything else shows both digits ("1,234.50").
+export const formatAmount = (value: unknown) => {
+  if (value === "" || value == null || isNaN(Number(value))) return "";
+  const amount = Number(value);
+  const cents = Number.isInteger(amount) ? 0 : 2;
+  return amount.toLocaleString("en-CA", {
+    minimumFractionDigits: cents,
+    maximumFractionDigits: 2,
+  });
+};

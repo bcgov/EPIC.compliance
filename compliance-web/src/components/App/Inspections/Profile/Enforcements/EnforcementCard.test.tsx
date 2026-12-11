@@ -110,7 +110,7 @@ describe("EnforcementCard - Administrative Penalty", () => {
 
   it.each([
     [APJudicialReviewDecision.REVERSED, "0.00", "$0"],
-    [APJudicialReviewDecision.QUASHED_AND_REMITTED, "1234.50", "$1,234.5"],
+    [APJudicialReviewDecision.QUASHED_AND_REMITTED, "1234.50", "$1,234.50"],
     [APJudicialReviewDecision.UPHELD, "5000.00", "$5,000"],
   ])("shows the saved new amount for %o", (decision, amount, expected) => {
     render(completedJr(decision, amount));
