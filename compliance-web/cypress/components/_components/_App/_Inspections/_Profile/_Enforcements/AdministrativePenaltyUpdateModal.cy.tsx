@@ -98,6 +98,32 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
     cy.contains("New Penalty Amount").should("be.visible");
   });
 
+  it("saves a JR with no details entered", () => {
+    login("officer");
+    cy.intercept("PATCH", "**/administrative-penalties/1", closedApIssued).as("save");
+    mountModal();
+    cy.get('[data-testid="jr-checkbox"] input').check();
+    cy.contains("button", "Proceed").click();
+    cy.contains("button", "Save").click();
+    cy.wait("@save").its("request.body").should((body) => {
+      expect(body.referral_status).to.equal("JUDICIAL_REVIEW");
+      expect(body).to.not.have.property("jr_decision_date");
+    });
+  });
+
+  it("blocks the save when the JR decision date is invalid", () => {
+    login("officer");
+    cy.intercept("PATCH", "**/administrative-penalties/1", cy.spy().as("save"));
+    mountModal();
+    cy.get('[data-testid="jr-checkbox"] input').check();
+    cy.contains("button", "Proceed").click();
+    // Month only, so the typed date is incomplete.
+    cy.contains("label", /^JR Decision Date$/).parent().find("input").click().type("{home}1");
+    cy.contains("button", "Save").click();
+    cy.contains("Invalid date").should("be.visible");
+    cy.get("@save").should("not.have.been.called");
+  });
+
   it("labels the JR fields so they read apart from the DM fields", () => {
     mountModal();
     cy.get('[data-testid="jr-checkbox"] input').check();
@@ -108,8 +134,6 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
     cy.contains("label", /^DM Decision\s*\*?$/).should("be.visible");
     cy.contains("label", /^Decision Date/).should("not.exist");
     cy.contains("label", /^Decision$/).should("not.exist");
-    cy.contains("button", "Save").click();
-    cy.contains("JR Decision Date is required").should("be.visible");
   });
 
   it("applies the new penalty amount rules per decision", () => {
@@ -128,6 +152,55 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
 
     selectJrDecision("Substituted");
     cy.get('input[name="jr_new_penalty_amount"]').should("have.value", "0").and("not.be.disabled");
+  });
+
+  it("sets a cleared JR amount to 0 and still confirms before closing the AP", () => {
+    login("officer");
+    cy.intercept("PATCH", "**/administrative-penalties/1", closedApIssued).as("save");
+    mountModal("Open", savedJr());
+    selectJrDecision("Substituted");
+    cy.get('input[name="jr_new_penalty_amount"]').clear();
+    cy.contains("button", "Save").click();
+    cy.get('input[name="jr_new_penalty_amount"]').should("have.value", "0");
+    cy.contains("Locking Enforcement").should("be.visible");
+    cy.contains("button", "Yes, Save").click();
+    cy.wait("@save").its("request.body.jr_new_penalty_amount").should("equal", 0);
+  });
+
+  it("saves a JR with a decision but no date without confirming, as the AP stays open", () => {
+    login("officer");
+    cy.intercept("PATCH", "**/administrative-penalties/1", closedApIssued).as("save");
+    mountModal();
+    cy.get('[data-testid="jr-checkbox"] input').check();
+    cy.contains("button", "Proceed").click();
+    selectJrDecision("Reversed");
+    cy.contains("button", "Save").click();
+    cy.wait("@save").its("request.body").should((body) => {
+      expect(body.jr_decision).to.equal("REVERSED");
+      expect(body).to.not.have.property("jr_decision_date");
+    });
+    cy.contains("Locking Enforcement").should("not.exist");
+  });
+
+  it("sets a cleared JR amount to 0 when the saved decision is picked again", () => {
+    mountModal("Open", {
+      ...savedJr(),
+      jr_decision_date: undefined,
+      jr_decision: { id: "SUBSTITUTED", name: "Substituted" },
+      jr_new_penalty_amount: "500.00",
+    } as unknown as AdministrativePenalty);
+    cy.get('input[name="jr_new_penalty_amount"]').should("have.value", "500");
+    cy.get('input[placeholder="Select an option..."]').last().clear().blur();
+    cy.get('input[name="jr_new_penalty_amount"]').clear().blur();
+    cy.get('input[name="jr_new_penalty_amount"]').should("have.value", "");
+    selectJrDecision("Substituted");
+    cy.get('input[name="jr_new_penalty_amount"]').should("have.value", "0");
+  });
+
+  it("validates the JR amount on blur", () => {
+    mountModal("Open", savedJr());
+    cy.get('input[name="jr_new_penalty_amount"]').type("-5").blur();
+    cy.contains("New Penalty Amount must be positive").should("be.visible");
   });
 
   it("keeps a typed JR amount when a superuser changes the penalty amount", () => {

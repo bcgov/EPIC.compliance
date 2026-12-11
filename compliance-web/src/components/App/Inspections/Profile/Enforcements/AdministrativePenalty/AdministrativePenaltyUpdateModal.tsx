@@ -65,11 +65,8 @@ const administrativePenaltyUpdateSchema = yup.object().shape({
   jr_decision_date: yup
     .mixed<Dayjs>()
     .nullable()
-    .typeError("Invalid date")
-    .when("is_jr", {
-      is: true,
-      then: (schema) => schema.required("JR Decision Date is required"),
-    }),
+    // mixed() accepts an invalid Dayjs, so typeError alone would not catch it.
+    .test("valid-date", "Invalid date", (value) => !value || value.isValid()),
   jr_decision: yup.mixed<DecisionOption>().nullable(),
   jr_new_penalty_amount: yup
     .number()
@@ -117,6 +114,8 @@ const JR_DISCARD_MESSAGE =
   "This will delete all Judicial Review information and restore the AP to its previous closed status.";
 const JR_DISCARD_EDITED_MESSAGE =
   "JR information will be deleted. Changes to other AP fields will remain. Review these values before saving.";
+
+const isBlank = (value: unknown) => value == null || value === "";
 
 const formatDate = (date?: Dayjs | null) =>
   date ? date.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : undefined;
@@ -212,7 +211,7 @@ const AdministrativePenaltyUpdateModal: FC<
     defaultValues,
   });
 
-  const { reset, handleSubmit, watch, setValue, getFieldState } = methods;
+  const { reset, handleSubmit, watch, setValue, getValues, getFieldState, trigger } = methods;
   const decision = watch("decision");
   const referralStatus = watch("referral_status");
   const isJr = watch("is_jr");
@@ -258,11 +257,13 @@ const AdministrativePenaltyUpdateModal: FC<
     if (!isJr || !jrDecision || jrDecision.id === APJudicialReviewDecision.UPHELD.id) return;
     if (
       jrDecision.id === APJudicialReviewDecision.REVERSED.id ||
-      getFieldState("jr_decision").isDirty
+      getFieldState("jr_decision").isDirty ||
+      // Re-picking the saved decision is not dirty, but the amount may have been cleared since.
+      isBlank(getValues("jr_new_penalty_amount"))
     ) {
       setValue("jr_new_penalty_amount", 0);
     }
-  }, [isJr, jrDecision, setValue, getFieldState]);
+  }, [isJr, jrDecision, setValue, getValues, getFieldState]);
   useEffect(() => {
     if (isJr && jrDecision?.id === APJudicialReviewDecision.UPHELD.id) {
       setValue("jr_new_penalty_amount", Number(penaltyAmount) || 0);
@@ -271,6 +272,15 @@ const AdministrativePenaltyUpdateModal: FC<
   const jrAmountLocked =
     jrDecision?.id === APJudicialReviewDecision.REVERSED.id ||
     jrDecision?.id === APJudicialReviewDecision.UPHELD.id;
+
+  // A JR decision needs an amount, so one left blank becomes 0. Done on blur, not in the API, so
+  // the officer sees the 0 and the save confirmation before it closes the AP.
+  const handleJrAmountBlur = () => {
+    if (jrDecision && isBlank(jrNewPenaltyAmount)) {
+      setValue("jr_new_penalty_amount", 0);
+    }
+    trigger("jr_new_penalty_amount");
+  };
 
   const handleJrCheckbox = (checked: boolean) => {
     if (checked && savedInJr) {
@@ -304,12 +314,8 @@ const AdministrativePenaltyUpdateModal: FC<
   // Determine if save confirmation is required
   const requireSaveConfirmation = useMemo(() => {
     if (isJr) {
-      return (
-        !!jrDecisionDate &&
-        !!jrDecision &&
-        jrNewPenaltyAmount != null &&
-        String(jrNewPenaltyAmount) !== ""
-      );
+      // The amount is not checked: a blank one becomes 0 when a decision is picked or on blur.
+      return !!jrDecisionDate && !!jrDecision;
     }
     const isAPNotProceeding =
       referralStatus?.id === APReferralStatus.AP_NOT_PROCEEDING.id;
@@ -318,7 +324,7 @@ const AdministrativePenaltyUpdateModal: FC<
       decision !== null;
 
     return isAPNotProceeding || isReferredToAEOWithDecision;
-  }, [isJr, jrDecisionDate, jrDecision, jrNewPenaltyAmount, referralStatus, decision]);
+  }, [isJr, jrDecisionDate, jrDecision, referralStatus, decision]);
 
   const onUpdateSuccess = (data: AdministrativePenalty) => {
     //  Invalidate all administrative penalties because of the AP can be linked to
@@ -551,6 +557,7 @@ const AdministrativePenaltyUpdateModal: FC<
                       })}
                       fullWidth
                       disabled={isReadonlyMode || jrAmountLocked}
+                      onBlur={handleJrAmountBlur}
                     />
                   </>
                 )}
