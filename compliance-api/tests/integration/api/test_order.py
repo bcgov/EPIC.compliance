@@ -858,6 +858,10 @@ def test_order_render_docx(
     assert any(
         f"Order Ref: {created_order.order_number}" in p.text for p in doc.paragraphs
     )
+    # Signature block closes with the ministry name
+    body_text = [p.text for p in doc.paragraphs]
+    assert "Ministry of Environment" in body_text
+    assert not any("Parks" in text for text in body_text)
     mock_doc_gen_service.assert_not_called()
 
 

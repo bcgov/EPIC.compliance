@@ -30,7 +30,7 @@ const REPORT_TYPES = [
   //   label: "Project Compliance History Report",
   //   value: ReportType.ProjectCompliance,
   // },
-  { label: "CEB Summary Report", value: ReportType.CebSummary },
+  { label: "EA C&E Summary Report", value: ReportType.CebSummary },
   // {
   //   label: "Case File Management Report",
   //   value: ReportType.CaseFileManagement,
@@ -224,7 +224,7 @@ export function ReportsTab() {
             {report_type === ReportType.CebSummary && (
               <>
                 <Typography variant="body2" color={BCDesignTokens.themeGray80}>
-                  View CEB activities, including inspection, enforcement and
+                  View EA C&E activities, including inspection, enforcement and
                   complaint summary data across projects.
                 </Typography>
                 <Box>

@@ -70,11 +70,11 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
         self.template_path = Path(__file__).with_name("ceb_template.xlsx")
 
     def get_filename(self):
-        """Return the filename (without extension) for the CEB Summary report."""
+        """Return the filename (without extension) for the EA C&E Summary report."""
         today = datetime.now()
         start = self.effective_start_date or today
         end = self.effective_end_date or today
-        return f"CEBSummaryReport_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}"
+        return f"EACESummaryReport_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}"
 
     def generate(self):
         """CEB Summary Report Generation Logic."""
