@@ -9,27 +9,31 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SessionExpiredRouteImport } from './routes/session-expired'
-import { Route as OidcCallbackRouteImport } from './routes/oidc-callback'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as OidcCallbackRouteImport } from './routes/oidc-callback'
+import { Route as SessionExpiredRouteImport } from './routes/session-expired'
 import { Route as AuthenticatedReviewBoardRouteImport } from './routes/_authenticated/review-board'
-import { Route as AuthenticatedAdminTopicsRouteImport } from './routes/_authenticated/admin/topics'
-import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
-import { Route as AuthenticatedAdminProponentsRouteImport } from './routes/_authenticated/admin/proponents'
 import { Route as AuthenticatedAdminAgenciesRouteImport } from './routes/_authenticated/admin/agencies'
-import { Route as AuthenticatedCeDatabaseRequirementsIndexRouteImport } from './routes/_authenticated/ce-database/requirements/index'
-import { Route as AuthenticatedCeDatabaseReportsIndexRouteImport } from './routes/_authenticated/ce-database/reports/index'
-import { Route as AuthenticatedCeDatabaseInspectionsIndexRouteImport } from './routes/_authenticated/ce-database/inspections/index'
-import { Route as AuthenticatedCeDatabaseComplaintsIndexRouteImport } from './routes/_authenticated/ce-database/complaints/index'
+import { Route as AuthenticatedAdminProponentsRouteImport } from './routes/_authenticated/admin/proponents'
+import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
+import { Route as AuthenticatedAdminTopicsRouteImport } from './routes/_authenticated/admin/topics'
 import { Route as AuthenticatedCeDatabaseCaseFilesIndexRouteImport } from './routes/_authenticated/ce-database/case-files/index'
-import { Route as AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport } from './routes/_authenticated/ce-database/inspections/$inspectionNumber'
-import { Route as AuthenticatedCeDatabaseComplaintsComplaintNumberRouteImport } from './routes/_authenticated/ce-database/complaints/$complaintNumber'
 import { Route as AuthenticatedCeDatabaseCaseFilesCaseFileNumberRouteImport } from './routes/_authenticated/ce-database/case-files/$caseFileNumber'
+import { Route as AuthenticatedCeDatabaseComplaintsIndexRouteImport } from './routes/_authenticated/ce-database/complaints/index'
+import { Route as AuthenticatedCeDatabaseComplaintsComplaintNumberRouteImport } from './routes/_authenticated/ce-database/complaints/$complaintNumber'
+import { Route as AuthenticatedCeDatabaseInspectionsIndexRouteImport } from './routes/_authenticated/ce-database/inspections/index'
+import { Route as AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport } from './routes/_authenticated/ce-database/inspections/$inspectionNumber'
+import { Route as AuthenticatedCeDatabaseReportsIndexRouteImport } from './routes/_authenticated/ce-database/reports/index'
+import { Route as AuthenticatedCeDatabaseRequirementsIndexRouteImport } from './routes/_authenticated/ce-database/requirements/index'
 
-const SessionExpiredRoute = SessionExpiredRouteImport.update({
-  id: '/session-expired',
-  path: '/session-expired',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OidcCallbackRoute = OidcCallbackRouteImport.update({
@@ -37,13 +41,9 @@ const OidcCallbackRoute = OidcCallbackRouteImport.update({
   path: '/oidc-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SessionExpiredRoute = SessionExpiredRouteImport.update({
+  id: '/session-expired',
+  path: '/session-expired',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedReviewBoardRoute =
@@ -52,10 +52,16 @@ const AuthenticatedReviewBoardRoute =
     path: '/review-board',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminTopicsRoute =
-  AuthenticatedAdminTopicsRouteImport.update({
-    id: '/admin/topics',
-    path: '/admin/topics',
+const AuthenticatedAdminAgenciesRoute =
+  AuthenticatedAdminAgenciesRouteImport.update({
+    id: '/admin/agencies',
+    path: '/admin/agencies',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminProponentsRoute =
+  AuthenticatedAdminProponentsRouteImport.update({
+    id: '/admin/proponents',
+    path: '/admin/proponents',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAdminStaffRoute = AuthenticatedAdminStaffRouteImport.update({
@@ -63,40 +69,10 @@ const AuthenticatedAdminStaffRoute = AuthenticatedAdminStaffRouteImport.update({
   path: '/admin/staff',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedAdminProponentsRoute =
-  AuthenticatedAdminProponentsRouteImport.update({
-    id: '/admin/proponents',
-    path: '/admin/proponents',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminAgenciesRoute =
-  AuthenticatedAdminAgenciesRouteImport.update({
-    id: '/admin/agencies',
-    path: '/admin/agencies',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCeDatabaseRequirementsIndexRoute =
-  AuthenticatedCeDatabaseRequirementsIndexRouteImport.update({
-    id: '/ce-database/requirements/',
-    path: '/ce-database/requirements/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCeDatabaseReportsIndexRoute =
-  AuthenticatedCeDatabaseReportsIndexRouteImport.update({
-    id: '/ce-database/reports/',
-    path: '/ce-database/reports/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCeDatabaseInspectionsIndexRoute =
-  AuthenticatedCeDatabaseInspectionsIndexRouteImport.update({
-    id: '/ce-database/inspections/',
-    path: '/ce-database/inspections/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCeDatabaseComplaintsIndexRoute =
-  AuthenticatedCeDatabaseComplaintsIndexRouteImport.update({
-    id: '/ce-database/complaints/',
-    path: '/ce-database/complaints/',
+const AuthenticatedAdminTopicsRoute =
+  AuthenticatedAdminTopicsRouteImport.update({
+    id: '/admin/topics',
+    path: '/admin/topics',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedCeDatabaseCaseFilesIndexRoute =
@@ -105,10 +81,16 @@ const AuthenticatedCeDatabaseCaseFilesIndexRoute =
     path: '/ce-database/case-files/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedCeDatabaseInspectionsInspectionNumberRoute =
-  AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport.update({
-    id: '/ce-database/inspections/$inspectionNumber',
-    path: '/ce-database/inspections/$inspectionNumber',
+const AuthenticatedCeDatabaseCaseFilesCaseFileNumberRoute =
+  AuthenticatedCeDatabaseCaseFilesCaseFileNumberRouteImport.update({
+    id: '/ce-database/case-files/$caseFileNumber',
+    path: '/ce-database/case-files/$caseFileNumber',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCeDatabaseComplaintsIndexRoute =
+  AuthenticatedCeDatabaseComplaintsIndexRouteImport.update({
+    id: '/ce-database/complaints/',
+    path: '/ce-database/complaints/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedCeDatabaseComplaintsComplaintNumberRoute =
@@ -117,10 +99,28 @@ const AuthenticatedCeDatabaseComplaintsComplaintNumberRoute =
     path: '/ce-database/complaints/$complaintNumber',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedCeDatabaseCaseFilesCaseFileNumberRoute =
-  AuthenticatedCeDatabaseCaseFilesCaseFileNumberRouteImport.update({
-    id: '/ce-database/case-files/$caseFileNumber',
-    path: '/ce-database/case-files/$caseFileNumber',
+const AuthenticatedCeDatabaseInspectionsIndexRoute =
+  AuthenticatedCeDatabaseInspectionsIndexRouteImport.update({
+    id: '/ce-database/inspections/',
+    path: '/ce-database/inspections/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCeDatabaseInspectionsInspectionNumberRoute =
+  AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport.update({
+    id: '/ce-database/inspections/$inspectionNumber',
+    path: '/ce-database/inspections/$inspectionNumber',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCeDatabaseReportsIndexRoute =
+  AuthenticatedCeDatabaseReportsIndexRouteImport.update({
+    id: '/ce-database/reports/',
+    path: '/ce-database/reports/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCeDatabaseRequirementsIndexRoute =
+  AuthenticatedCeDatabaseRequirementsIndexRouteImport.update({
+    id: '/ce-database/requirements/',
+    path: '/ce-database/requirements/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 
@@ -247,18 +247,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/session-expired': {
-      id: '/session-expired'
-      path: '/session-expired'
-      fullPath: '/session-expired'
-      preLoaderRoute: typeof SessionExpiredRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oidc-callback': {
-      id: '/oidc-callback'
-      path: '/oidc-callback'
-      fullPath: '/oidc-callback'
-      preLoaderRoute: typeof OidcCallbackRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -268,11 +261,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/oidc-callback': {
+      id: '/oidc-callback'
+      path: '/oidc-callback'
+      fullPath: '/oidc-callback'
+      preLoaderRoute: typeof OidcCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/session-expired': {
+      id: '/session-expired'
+      path: '/session-expired'
+      fullPath: '/session-expired'
+      preLoaderRoute: typeof SessionExpiredRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/review-board': {
@@ -282,18 +282,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReviewBoardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/topics': {
-      id: '/_authenticated/admin/topics'
-      path: '/admin/topics'
-      fullPath: '/admin/topics'
-      preLoaderRoute: typeof AuthenticatedAdminTopicsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/staff': {
-      id: '/_authenticated/admin/staff'
-      path: '/admin/staff'
-      fullPath: '/admin/staff'
-      preLoaderRoute: typeof AuthenticatedAdminStaffRouteImport
+    '/_authenticated/admin/agencies': {
+      id: '/_authenticated/admin/agencies'
+      path: '/admin/agencies'
+      fullPath: '/admin/agencies'
+      preLoaderRoute: typeof AuthenticatedAdminAgenciesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/admin/proponents': {
@@ -303,39 +296,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminProponentsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/agencies': {
-      id: '/_authenticated/admin/agencies'
-      path: '/admin/agencies'
-      fullPath: '/admin/agencies'
-      preLoaderRoute: typeof AuthenticatedAdminAgenciesRouteImport
+    '/_authenticated/admin/staff': {
+      id: '/_authenticated/admin/staff'
+      path: '/admin/staff'
+      fullPath: '/admin/staff'
+      preLoaderRoute: typeof AuthenticatedAdminStaffRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/ce-database/requirements/': {
-      id: '/_authenticated/ce-database/requirements/'
-      path: '/ce-database/requirements'
-      fullPath: '/ce-database/requirements/'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseRequirementsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/ce-database/reports/': {
-      id: '/_authenticated/ce-database/reports/'
-      path: '/ce-database/reports'
-      fullPath: '/ce-database/reports/'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseReportsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/ce-database/inspections/': {
-      id: '/_authenticated/ce-database/inspections/'
-      path: '/ce-database/inspections'
-      fullPath: '/ce-database/inspections/'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseInspectionsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/ce-database/complaints/': {
-      id: '/_authenticated/ce-database/complaints/'
-      path: '/ce-database/complaints'
-      fullPath: '/ce-database/complaints/'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseComplaintsIndexRouteImport
+    '/_authenticated/admin/topics': {
+      id: '/_authenticated/admin/topics'
+      path: '/admin/topics'
+      fullPath: '/admin/topics'
+      preLoaderRoute: typeof AuthenticatedAdminTopicsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/ce-database/case-files/': {
@@ -345,11 +317,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCeDatabaseCaseFilesIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/ce-database/inspections/$inspectionNumber': {
-      id: '/_authenticated/ce-database/inspections/$inspectionNumber'
-      path: '/ce-database/inspections/$inspectionNumber'
-      fullPath: '/ce-database/inspections/$inspectionNumber'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport
+    '/_authenticated/ce-database/case-files/$caseFileNumber': {
+      id: '/_authenticated/ce-database/case-files/$caseFileNumber'
+      path: '/ce-database/case-files/$caseFileNumber'
+      fullPath: '/ce-database/case-files/$caseFileNumber'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseCaseFilesCaseFileNumberRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/ce-database/complaints/': {
+      id: '/_authenticated/ce-database/complaints/'
+      path: '/ce-database/complaints'
+      fullPath: '/ce-database/complaints/'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseComplaintsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/ce-database/complaints/$complaintNumber': {
@@ -359,11 +338,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCeDatabaseComplaintsComplaintNumberRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/ce-database/case-files/$caseFileNumber': {
-      id: '/_authenticated/ce-database/case-files/$caseFileNumber'
-      path: '/ce-database/case-files/$caseFileNumber'
-      fullPath: '/ce-database/case-files/$caseFileNumber'
-      preLoaderRoute: typeof AuthenticatedCeDatabaseCaseFilesCaseFileNumberRouteImport
+    '/_authenticated/ce-database/inspections/': {
+      id: '/_authenticated/ce-database/inspections/'
+      path: '/ce-database/inspections'
+      fullPath: '/ce-database/inspections/'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseInspectionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/ce-database/inspections/$inspectionNumber': {
+      id: '/_authenticated/ce-database/inspections/$inspectionNumber'
+      path: '/ce-database/inspections/$inspectionNumber'
+      fullPath: '/ce-database/inspections/$inspectionNumber'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseInspectionsInspectionNumberRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/ce-database/reports/': {
+      id: '/_authenticated/ce-database/reports/'
+      path: '/ce-database/reports'
+      fullPath: '/ce-database/reports/'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseReportsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/ce-database/requirements/': {
+      id: '/_authenticated/ce-database/requirements/'
+      path: '/ce-database/requirements'
+      fullPath: '/ce-database/requirements/'
+      preLoaderRoute: typeof AuthenticatedCeDatabaseRequirementsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
   }

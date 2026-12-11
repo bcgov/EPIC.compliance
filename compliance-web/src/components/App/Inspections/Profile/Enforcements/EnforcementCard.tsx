@@ -12,6 +12,7 @@ import {
   getSentForReviewDate,
   getApprovedByDate,
   getApproverName,
+  formatAmount,
 } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import { AdministrativePenalty } from "@/models/AdministrativePenalty";
 import { ChargeRecommendation } from "@/models/ChargeRecommendation";
@@ -195,16 +196,31 @@ const EnforcementCard = ({
                 gridProps={{ xs: 6 }}
               />
               <GridLabelValuePair
-                label="Decision"
+                label="DM Decision"
                 value={administrativePenalty.decision?.name || ""}
                 gridProps={{ xs: 6 }}
               />
               {administrativePenalty.penalty_amount && (
                 <GridLabelValuePair
                   label="Penalty Amount"
-                  value={`$${administrativePenalty.penalty_amount}`}
+                  value={`$${formatAmount(administrativePenalty.penalty_amount)}`}
                   gridProps={{ xs: 6 }}
                 />
+              )}
+              {/* JR outcome row: sits under DM Decision / Penalty Amount, only once the review is complete. */}
+              {administrativePenalty.is_jr_complete && (
+                <>
+                  <GridLabelValuePair
+                    label="JR Decision"
+                    value={administrativePenalty.jr_decision?.name || ""}
+                    gridProps={{ xs: 6 }}
+                  />
+                  <GridLabelValuePair
+                    label="New Penalty Amount"
+                    value={`$${formatAmount(administrativePenalty.jr_new_penalty_amount)}`}
+                    gridProps={{ xs: 6 }}
+                  />
+                </>
               )}
             </>
           )}

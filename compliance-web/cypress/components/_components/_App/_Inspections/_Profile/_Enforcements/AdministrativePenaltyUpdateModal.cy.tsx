@@ -118,10 +118,22 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
     cy.get('[data-testid="jr-checkbox"] input').check();
     cy.contains("button", "Proceed").click();
     // Month only, so the typed date is incomplete.
-    cy.contains("label", /^Decision Date$/).parent().find("input").click().type("{home}1");
+    cy.contains("label", /^JR Decision Date$/).parent().find("input").click().type("{home}1");
     cy.contains("button", "Save").click();
     cy.contains("Invalid date").should("be.visible");
     cy.get("@save").should("not.have.been.called");
+  });
+
+  it("labels the JR fields so they read apart from the DM fields", () => {
+    mountModal();
+    cy.get('[data-testid="jr-checkbox"] input').check();
+    cy.contains("button", "Proceed").click();
+    cy.contains("label", /^JR Decision Date/).should("be.visible");
+    cy.contains("label", /^JR Decision\s*\*?$/).should("be.visible");
+    cy.contains("label", /^DM Decision Date/).should("be.visible");
+    cy.contains("label", /^DM Decision\s*\*?$/).should("be.visible");
+    cy.contains("label", /^Decision Date/).should("not.exist");
+    cy.contains("label", /^Decision$/).should("not.exist");
   });
 
   it("applies the new penalty amount rules per decision", () => {
