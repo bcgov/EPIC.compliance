@@ -864,6 +864,13 @@ def test_render_warning_letter_docx(
         p.text == f"Ref: {warning_letter.warning_letter_number}" for p in doc.paragraphs
     )
     assert any(p.text == "Sincerely," for p in doc.paragraphs)
+    # Signature block closes with the ministry name, and so does the first-page footer
+    body_text = [p.text for p in doc.paragraphs]
+    assert "Ministry of Environment" in body_text
+    footer = doc.sections[0].first_page_footer
+    assert footer.tables[0].cell(0, 0).text == "Ministry of Environment"
+    footer_text = [cell.text for table in footer.tables for cell in table._cells]
+    assert not any("Parks" in text for text in body_text + footer_text)
     mock_doc_gen_service.assert_not_called()
 
 
