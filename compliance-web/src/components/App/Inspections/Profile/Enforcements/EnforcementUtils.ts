@@ -333,3 +333,9 @@ export const ENFORCEMENT_MESSAGES = {
   ORDER_ISSUED: "Order issued",
   WARNING_LETTER_ISSUED: "Warning letter issued",
 } as const;
+
+// Amounts shown read-only (AP card, disabled AP fields) use thousands separators ("1,000").
+export const formatAmount = (value: unknown) =>
+  value === "" || value == null || isNaN(Number(value))
+    ? ""
+    : Number(value).toLocaleString("en-CA", { maximumFractionDigits: 2 });
