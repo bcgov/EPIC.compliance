@@ -494,10 +494,6 @@ def _check_judicial_review(administrative_penalty, update_data):
             "Judicial review can only start on a closed AP Issued administrative penalty "
             "in an open case file."
         )
-    if not update_data.get("jr_decision_date"):
-        raise UnprocessableEntityError(
-            "Judicial review decision date is required."
-        )
 
     jr_decision = update_data.get("jr_decision")
     if jr_decision == JudicialReviewDecisionEnum.REVERSED:

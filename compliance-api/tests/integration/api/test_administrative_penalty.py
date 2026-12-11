@@ -1040,18 +1040,36 @@ def test_judicial_review_incomplete_save_reopens_ap(
     created_administrative_penalty,
     created_administrative_penalty_inspection_requirement,
 ):
-    """Saving a JR with only the decision date reopens the AP."""
-    _close_as_ap_issued(created_administrative_penalty)
-    result = _patch_jr(
+    """A JR saved with no details, no decision date or only the date is open; discarding re-closes the AP."""
+    args = (
         client,
         auth_header_super_user,
         created_administrative_penalty,
         created_administrative_penalty_inspection_requirement,
     )
+    _close_as_ap_issued(created_administrative_penalty)
+    for fields in (
+        {"jr_decision_date": None},
+        {
+            "jr_decision_date": None,
+            "jr_decision": JudicialReviewDecisionEnum.SUBSTITUTED.name,
+            "jr_new_penalty_amount": "500.00",
+        },
+        {},
+        {"jr_decision_date": None},
+    ):
+        result = _patch_jr(*args, **fields)
+        assert result.status_code == HTTPStatus.OK
+        assert result.json["referral_status"]["id"] == ReferralStatusEnum.JUDICIAL_REVIEW.name
+        assert result.json["is_closed"] is False
+        assert _closed_in_db(created_administrative_penalty) is False
+
+    # Discarding the JR saved with no details.
+    result = _patch_jr(
+        *args, referral_status=ReferralStatusEnum.REFERRED_TO_AEO.name, jr_decision_date=None
+    )
     assert result.status_code == HTTPStatus.OK
-    assert result.json["referral_status"]["id"] == ReferralStatusEnum.JUDICIAL_REVIEW.name
-    assert result.json["is_closed"] is False
-    assert _closed_in_db(created_administrative_penalty) is False
+    assert result.json["is_closed"] is True
 
 
 def test_judicial_review_complete_applies_amount_rules_and_closes(
@@ -1088,7 +1106,7 @@ def test_judicial_review_rejections(
     created_administrative_penalty,
     created_administrative_penalty_inspection_requirement,
 ):
-    """JR rules: eligibility, required date, required amount, no status change, no stray JR fields."""
+    """JR rules: eligibility, required amount, no status change, no stray JR fields."""
     args = (
         client,
         auth_header_super_user,
@@ -1110,8 +1128,6 @@ def test_judicial_review_rejections(
         _patch_jr(*args, referral_status=ReferralStatusEnum.REFERRED_TO_AEO.name)
         .status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     )
-    # Decision date is required on every JR save.
-    assert _patch_jr(*args, jr_decision_date=None).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     # Quashed and Remitted needs a new penalty amount.
     assert (
         _patch_jr(*args, jr_decision=JudicialReviewDecisionEnum.QUASHED_AND_REMITTED.name)
