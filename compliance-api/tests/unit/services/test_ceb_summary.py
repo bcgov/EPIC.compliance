@@ -215,6 +215,14 @@ class TestCEBSummaryReportGenerator:
             None, None, "thin", "thin"
         )
 
+    def test_get_filename_uses_ea_ce_name_and_date_range(self):
+        """Test the download file name is EACESummaryReport_<start>_<end> with no CEB prefix."""
+        generator = ceb_summary.CEBSummaryReportGenerator({})
+        generator.effective_start_date = datetime(2026, 1, 5)
+        generator.effective_end_date = datetime(2026, 3, 31)
+
+        assert generator.get_filename() == "EACESummaryReport_20260105_20260331"
+
     def test_turnaround_section_does_not_overlap_pivots(self):
         """Test the turnaround table starts to the right of every Complaints Insights pivot."""
         generator = ceb_summary.CEBSummaryReportGenerator({})
