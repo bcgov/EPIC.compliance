@@ -38,6 +38,7 @@ import {
   APJudicialReviewDecision,
   APJudicialReviewStatus,
 } from "@/utils/constants";
+import { formatAmount } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import { KC_USER_GROUPS, useCurrentLoggedInUser, useIsRolesAllowed } from "@/hooks/useAuthorization";
 import { useInspectionById } from "@/hooks/useInspections";
 
@@ -67,7 +68,7 @@ const administrativePenaltyUpdateSchema = yup.object().shape({
     .typeError("Invalid date")
     .when("is_jr", {
       is: true,
-      then: (schema) => schema.required("Decision Date is required"),
+      then: (schema) => schema.required("JR Decision Date is required"),
     }),
   jr_decision: yup.mixed<DecisionOption>().nullable(),
   jr_new_penalty_amount: yup
@@ -525,13 +526,13 @@ const AdministrativePenaltyUpdateModal: FC<
                       <Box sx={{ flex: "0 0 40%" }}>
                         <ControlledDateField
                           name="jr_decision_date"
-                          label="Decision Date"
+                          label="JR Decision Date"
                           disabled={isReadonlyMode}
                         />
                       </Box>
                       <ControlledAutoComplete
                         name="jr_decision"
-                        label="Decision"
+                        label="JR Decision"
                         options={jrDecisionOptions}
                         getOptionLabel={(option) => option.name}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
@@ -624,12 +625,6 @@ const AdministrativePenaltyUpdateModal: FC<
     </FormProvider>
   );
 };
-
-// Disabled amount fields show thousands separators ("1,000"); editable ones stay plain numbers.
-const formatAmount = (value: unknown) =>
-  value === "" || value == null || isNaN(Number(value))
-    ? ""
-    : Number(value).toLocaleString("en-CA", { maximumFractionDigits: 2 });
 
 type WarningBarProps = {
   message: string;

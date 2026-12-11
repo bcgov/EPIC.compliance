@@ -98,6 +98,20 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
     cy.contains("New Penalty Amount").should("be.visible");
   });
 
+  it("labels the JR fields so they read apart from the DM fields", () => {
+    mountModal();
+    cy.get('[data-testid="jr-checkbox"] input').check();
+    cy.contains("button", "Proceed").click();
+    cy.contains("label", /^JR Decision Date/).should("be.visible");
+    cy.contains("label", /^JR Decision\s*\*?$/).should("be.visible");
+    cy.contains("label", /^DM Decision Date/).should("be.visible");
+    cy.contains("label", /^DM Decision\s*\*?$/).should("be.visible");
+    cy.contains("label", /^Decision Date/).should("not.exist");
+    cy.contains("label", /^Decision$/).should("not.exist");
+    cy.contains("button", "Save").click();
+    cy.contains("JR Decision Date is required").should("be.visible");
+  });
+
   it("applies the new penalty amount rules per decision", () => {
     mountModal();
     cy.get('[data-testid="jr-checkbox"] input').check();
