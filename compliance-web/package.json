@@ -75,7 +75,7 @@
     "@vitest/browser-playwright": "^4.1.12",
     "@vitest/coverage-v8": "^4.1.12",
     "chromatic": "^13.1.4",
-    "cypress": "^15.21.1",
+    "cypress": "^15.21.2",
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.6",
