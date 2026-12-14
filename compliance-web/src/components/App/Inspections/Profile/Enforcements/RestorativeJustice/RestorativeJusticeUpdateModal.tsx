@@ -5,6 +5,7 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { useQueryClient } from "@tanstack/react-query";
 import { Box, DialogContent } from "@mui/material";
 import dayjs from "dayjs";
+import dateUtils from "@/utils/dateUtils";
 import ModalTitleBar from "@/components/Shared/Modals/ModalTitleBar";
 import ModalActions from "@/components/Shared/Modals/ModalActions";
 import ControlledTextField from "@/components/Shared/Controlled/ControlledTextField";
@@ -108,7 +109,7 @@ const RestorativeJusticeUpdateModal: FC<RestorativeJusticeUpdateModalProps> = ({
       const updateData: RestorativeJusticeUpdateAPIData = {
         restitution_details: data.restitution_details,
         date_restitution_complete: data.date_restitution_complete
-          ? (data.date_restitution_complete as dayjs.Dayjs).format("YYYY-MM-DDTHH:mm:ss.SSS[Z]")
+          ? dateUtils.dateToISO(data.date_restitution_complete as dayjs.Dayjs)
           : undefined,
       };
 

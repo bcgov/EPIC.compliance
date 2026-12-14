@@ -20,6 +20,7 @@ import { Inspection } from "@/models/Inspection";
 import { notify } from "@/store/snackbarStore";
 import { useModal } from "@/store/modalStore";
 import dayjs, { Dayjs } from "dayjs";
+import dateUtils from "@/utils/dateUtils";
 import { KC_USER_GROUPS, useIsRolesAllowed } from "@/hooks/useAuthorization";
 
 const violationTicketUpdateSchema = yup.object().shape({
@@ -143,10 +144,10 @@ const ViolationTicketUpdateModal: FC<ViolationTicketUpdateModalProps> = ({
             (map) => map.inspection_requirement_id
           ),
         ticket_number: data.ticket_number,
-        date_issued: data.date_issued.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]"),
+        date_issued: dateUtils.dateToISO(data.date_issued),
         fine_amount: data.fine_amount?.toString() || "",
         status: typeof data.status === 'string' ? data.status : data.status?.id || 'ISSUED',
-        status_date: data.status_date.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]"),
+        status_date: dateUtils.dateToISO(data.status_date),
       };
       updateViolationTicket({
         violationTicketId: violationTicket.id,

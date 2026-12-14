@@ -8,6 +8,7 @@ import AdministrativePenaltyUpdateModal from "@/components/App/Inspections/Profi
 import { AdministrativePenalty } from "@/models/AdministrativePenalty";
 import { Inspection } from "@/models/Inspection";
 import { OidcConfig } from "@/utils/config";
+import { localMidnight, usePacificTime } from "../../../../../../support/timezone";
 
 const closedApIssued = {
   id: 1,
@@ -285,5 +286,55 @@ describe("AdministrativePenaltyUpdateModal judicial review", () => {
     mountModal("Open", savedJr(true));
     cy.get('[data-testid="jr-checkbox"] input').uncheck();
     cy.contains("Changes to other AP fields will remain").should("be.visible");
+  });
+});
+
+const referredAp = () => ({
+  ...closedApIssued,
+  date_referred: localMidnight("2026-12-14"),
+  decision_date: undefined,
+  decision: undefined,
+  penalty_amount: undefined,
+  is_closed: false,
+}) as unknown as AdministrativePenalty;
+
+describe("AdministrativePenaltyUpdateModal dates", () => {
+  usePacificTime();
+  beforeEach(() => sessionStorage.clear());
+
+  it("saves the date selected, on the first save", () => {
+    login("officer");
+    cy.intercept("PATCH", "**/administrative-penalties/1", referredAp()).as("save");
+    mountModal("Open", { ...referredAp(), date_referred: undefined } as unknown as AdministrativePenalty);
+    cy.contains("label", /^Date Referred to AEO$/).parent().find("input").click().type("{home}20261214");
+    cy.contains("button", "Save").click();
+    cy.wait("@save").its("request.body.date_referred").should("equal", localMidnight("2026-12-14"));
+  });
+
+  it("does not move saved dates when saved without changes", () => {
+    login("officer");
+    const ap = {
+      ...referredAp(),
+      decision_date: localMidnight("2026-12-15"),
+    } as unknown as AdministrativePenalty;
+    cy.intercept("PATCH", "**/administrative-penalties/1", ap).as("save");
+    mountModal("Open", ap);
+    cy.contains("button", "Save").click();
+    cy.wait("@save").its("request.body").should((body) => {
+      expect(body.date_referred).to.equal(ap.date_referred);
+      expect(body.decision_date).to.equal(ap.decision_date);
+    });
+  });
+
+  it("does not move a saved JR decision date when saved without changes", () => {
+    login("officer");
+    const ap = {
+      ...savedJr(),
+      jr_decision_date: localMidnight("2026-12-16"),
+    } as unknown as AdministrativePenalty;
+    cy.intercept("PATCH", "**/administrative-penalties/1", ap).as("save");
+    mountModal("Open", ap);
+    cy.contains("button", "Save").click();
+    cy.wait("@save").its("request.body.jr_decision_date").should("equal", ap.jr_decision_date);
   });
 });

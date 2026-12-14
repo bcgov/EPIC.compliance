@@ -24,6 +24,7 @@ import { notify } from "@/store/snackbarStore";
 import { useModal } from "@/store/modalStore";
 import { CRStatus, CRDecision, CRCourtDecision, ChargeRecommendationStatus } from "@/utils/constants";
 import dayjs, { Dayjs } from "dayjs";
+import dateUtils from "@/utils/dateUtils";
 import { KC_USER_GROUPS, useIsRolesAllowed } from "@/hooks/useAuthorization";
 
 const chargeRecommendationUpdateSchema = yup.object().shape({
@@ -209,9 +210,7 @@ const ChargeRecommendationUpdateModal: FC<
       }
 
       if (data.date_to_crown_counsel) {
-        updateData.date_to_crown_counsel = data.date_to_crown_counsel.format(
-          "YYYY-MM-DDTHH:mm:ss.SSS[Z]"
-        );
+        updateData.date_to_crown_counsel = dateUtils.dateToISO(data.date_to_crown_counsel);
       }
 
       if (data.charge_decision?.id) {
@@ -219,9 +218,7 @@ const ChargeRecommendationUpdateModal: FC<
       }
 
       if (data.charge_decision_date) {
-        updateData.charge_decision_date = data.charge_decision_date.format(
-          "YYYY-MM-DDTHH:mm:ss.SSS[Z]"
-        );
+        updateData.charge_decision_date = dateUtils.dateToISO(data.charge_decision_date);
       }
 
       if (data.court_file_number) {
@@ -233,11 +230,11 @@ const ChargeRecommendationUpdateModal: FC<
       }
 
       if (data.court_decision_date) {
-        updateData.court_decision_date = data.court_decision_date.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]");
+        updateData.court_decision_date = dateUtils.dateToISO(data.court_decision_date);
       }
 
       if (data.sentence_date) {
-        updateData.sentence_date = data.sentence_date.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]");
+        updateData.sentence_date = dateUtils.dateToISO(data.sentence_date);
       }
 
       if (data.sentence_description) {
