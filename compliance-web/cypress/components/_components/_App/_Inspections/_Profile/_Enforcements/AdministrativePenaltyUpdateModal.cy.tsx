@@ -8,6 +8,7 @@ import AdministrativePenaltyUpdateModal from "@/components/App/Inspections/Profi
 import { AdministrativePenalty } from "@/models/AdministrativePenalty";
 import { Inspection } from "@/models/Inspection";
 import { OidcConfig } from "@/utils/config";
+import { login } from "../../../../../../support/login";
 import { localMidnight, usePacificTime } from "../../../../../../support/timezone";
 
 const closedApIssued = {
@@ -39,26 +40,6 @@ const inspection = (caseFileStatus: string) =>
     id: 10,
     case_file: { id: 5, case_file_status: caseFileStatus },
   }) as unknown as Inspection;
-
-// Seeds the OIDC session that useAuth and the API client read.
-const login = (username: string, roles: string[] = []) => {
-  const encode = (value: object) =>
-    btoa(JSON.stringify(value)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const accessToken = [
-    encode({ alg: "none" }),
-    encode({ resource_access: { [OidcConfig.client_id]: { roles } } }),
-    "sig",
-  ].join(".");
-  sessionStorage.setItem(
-    `oidc.user:${OidcConfig.authority}:${OidcConfig.client_id}`,
-    JSON.stringify({
-      access_token: accessToken,
-      token_type: "Bearer",
-      profile: { sub: username, preferred_username: username },
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-    })
-  );
-};
 
 const mountModal = (caseFileStatus = "Open", ap = closedApIssued) => {
   mount(

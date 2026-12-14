@@ -13,29 +13,10 @@ import { Inspection } from "@/models/Inspection";
 import { RestorativeJustice } from "@/models/RestorativeJustice";
 import { ViolationTicket } from "@/models/ViolationTicket";
 import { OidcConfig } from "@/utils/config";
+import { login } from "../../../../../../support/login";
 import { localMidnight, usePacificTime } from "../../../../../../support/timezone";
 
 const inspection = { id: 10, case_file: { id: 5, case_file_status: "Open" } } as unknown as Inspection;
-
-// Seeds the OIDC session that useAuth and the API client read.
-const login = (username: string) => {
-  const encode = (value: object) =>
-    btoa(JSON.stringify(value)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const accessToken = [
-    encode({ alg: "none" }),
-    encode({ resource_access: { [OidcConfig.client_id]: { roles: [] } } }),
-    "sig",
-  ].join(".");
-  sessionStorage.setItem(
-    `oidc.user:${OidcConfig.authority}:${OidcConfig.client_id}`,
-    JSON.stringify({
-      access_token: accessToken,
-      token_type: "Bearer",
-      profile: { sub: username, preferred_username: username },
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-    })
-  );
-};
 
 const mountWithProviders = (modal: ReactNode) =>
   mount(
