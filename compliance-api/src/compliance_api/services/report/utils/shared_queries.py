@@ -285,6 +285,11 @@ def inspections_tab_query_base():
             administrative_penalty_alias.administrative_penalty_number.label("admin_penalty_number"),
             charge_recommendation_alias.charge_recommendation_number.label("charge_rec_number"),
             restorative_justice_alias.restorative_justice_number.label("restorative_justice_number"),
+            # Administrative penalty decision and amount
+            administrative_penalty_alias.decision.label("admin_penalty_decision"),
+            administrative_penalty_alias.penalty_amount.label("admin_penalty_amount"),
+            administrative_penalty_alias.jr_decision.label("admin_penalty_jr_decision"),
+            administrative_penalty_alias.jr_new_penalty_amount.label("admin_penalty_jr_new_amount"),
             InspectionRecord.date_issued.label("ir_date_issued"),
             StaffUser.first_name.label("primary_officer_first_name"),
             StaffUser.last_name.label("primary_officer_last_name"),
