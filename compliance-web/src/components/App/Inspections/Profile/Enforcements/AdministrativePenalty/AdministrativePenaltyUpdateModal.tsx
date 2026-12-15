@@ -32,6 +32,7 @@ import { Inspection } from "@/models/Inspection";
 import { notify } from "@/store/snackbarStore";
 import { useModal } from "@/store/modalStore";
 import dayjs, { Dayjs } from "dayjs";
+import dateUtils from "@/utils/dateUtils";
 import {
   APReferralStatus,
   APDecisionStatus,
@@ -118,7 +119,7 @@ const JR_DISCARD_EDITED_MESSAGE =
 const isBlank = (value: unknown) => value == null || value === "";
 
 const formatDate = (date?: Dayjs | null) =>
-  date ? date.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : undefined;
+  date ? dateUtils.dateToISO(date) : undefined;
 
 type AdministrativePenaltyUpdateModalProps = {
   administrativePenalty: AdministrativePenalty;
@@ -386,15 +387,11 @@ const AdministrativePenaltyUpdateModal: FC<
       };
 
       if (data.date_referred) {
-        updateData.date_referred = data.date_referred.format(
-          "YYYY-MM-DDTHH:mm:ss.SSS[Z]"
-        );
+        updateData.date_referred = formatDate(data.date_referred);
       }
 
       if (data.decision_date) {
-        updateData.decision_date = data.decision_date.format(
-          "YYYY-MM-DDTHH:mm:ss.SSS[Z]"
-        );
+        updateData.decision_date = formatDate(data.decision_date);
       }
 
       if (data.decision) {
