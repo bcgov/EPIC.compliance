@@ -459,6 +459,7 @@ class ServiceUtils:  # pylint: disable=too-many-public-methods
                     EnforcementActionOptionEnum.ORDER.value,
                     EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value,
                     EnforcementActionOptionEnum.WARNING_LETTER.value,
+                    EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value,
                 ]
                 for action in enforcement_actions
             ):

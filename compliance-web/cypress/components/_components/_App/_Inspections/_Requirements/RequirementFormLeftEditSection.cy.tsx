@@ -10,6 +10,7 @@ const mockEnforcementActions = [
   { id: EnforcementActionEnum.NOT_APPLICABLE, name: "Not Applicable" },
   { id: "3", name: "Notice of Non-Compliance" },
   { id: EnforcementActionEnum.WARNING_LETTER, name: "Warning Letter" },
+  { id: EnforcementActionEnum.REFERRAL_TO_ORDER, name: "Referral to Order" },
   { id: EnforcementActionEnum.ORDER, name: "Order" },
   { id: EnforcementActionEnum.ADVISORY, name: "Advisory" },
   { id: EnforcementActionEnum.WARNING, name: "Warning" },
@@ -55,6 +56,7 @@ describe("RequirementFormLeftEditSection Component", () => {
         "Advisory",
         "Notice of Non-Compliance",
         "Warning Letter",
+        "Referral to Order",
         "Order",
       ]);
     });
@@ -81,13 +83,31 @@ describe("RequirementFormLeftEditSection Component", () => {
         "Not Applicable",
         "Notice of Non-Compliance",
         "Warning Letter",
+        "Referral to Order",
         "Order",
         "Advisory",
         "Warning",
       ]);
     });
-    cy.get('[role="option"]').eq(4).should("not.contain", "Historical");
-    cy.get('[role="option"]').eq(5).should("contain", "Historical");
+    cy.get('[role="option"]').eq(5).should("not.contain", "Historical");
     cy.get('[role="option"]').eq(6).should("contain", "Historical");
+    cy.get('[role="option"]').eq(7).should("contain", "Historical");
+  });
+
+  it("shows the second action options for Referral to Order and Order only", () => {
+    mountComponent(false);
+
+    ["Referral to Order", "Order"].forEach((name) => {
+      openEnforcementActionDropdown();
+      cy.contains('[role="option"]', new RegExp(`^${name}$`)).click();
+      cy.contains("Select if relevant:").should("be.visible");
+      cy.contains("button", "AP Recommendation").should("be.visible");
+      cy.contains("button", "Charge Recommendation").should("be.visible");
+      cy.contains("button", "Violation Ticket").should("be.visible");
+    });
+
+    openEnforcementActionDropdown();
+    cy.contains('[role="option"]', "Warning Letter").click();
+    cy.contains("Select if relevant:").should("not.exist");
   });
 });

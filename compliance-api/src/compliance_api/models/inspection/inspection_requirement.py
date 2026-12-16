@@ -126,10 +126,14 @@ class InspectionRequirement(BaseModelVersioned):
 
     @property
     def sorted_enforcement_actions(self):
-        """Return enforcement actions with ORDER first."""
+        """Return enforcement actions with the primary action (ORDER or REFERRAL_TO_ORDER) first."""
+        primary_action_ids = (
+            EnforcementActionOptionEnum.ORDER.value,
+            EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value,
+        )
         return sorted(
             self.enforcement_actions,
-            key=lambda x: (x.enforcement_action_id != EnforcementActionOptionEnum.ORDER.value, x.id)
+            key=lambda x: (x.enforcement_action_id not in primary_action_ids, x.id)
         )
 
     @classmethod

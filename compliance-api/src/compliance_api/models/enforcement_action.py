@@ -20,6 +20,7 @@ class EnforcementActionOptionEnum(Enum):
     ADVISORY = 10
     WARNING = 11
     RESTORATIVE_JUSTICE = 12
+    REFERRAL_TO_ORDER = 13
 
 
 class EnforcementActionOption(OptionModel):

@@ -4,6 +4,7 @@ import { BCDesignTokens } from "epic.theme";
 import { EnforcementAction } from "@/models/EnforcementAction";
 import { useFormContext, useWatch } from "react-hook-form";
 import {
+  allowsSecondaryEnforcementAction,
   ComplianceFindingEnum,
   formatImagesToMentionList,
 } from "./RequirementUtils";
@@ -252,6 +253,18 @@ const RequirementFormLeft: FC<RequirementFormLeftProps> = ({
       const hasEnforcementActionChanged =
         currentEnforcementAction?.id !== enforcementAction?.id;
 
+      // Referral to Order has no document of its own, so an existing document
+      // belongs to the second action. It is deleted only if that action is dropped.
+      const isReferralToOrder =
+        currentEnforcementAction.id === EnforcementActionEnum.REFERRAL_TO_ORDER;
+      const documentAction: EnforcementAction | undefined = isReferralToOrder
+        ? getValues("enforcementActionExtra")
+        : currentEnforcementAction;
+      const isDocumentKept =
+        isReferralToOrder &&
+        (allowsSecondaryEnforcementAction(enforcementAction?.id) ||
+          enforcementAction?.id === documentAction?.id);
+
       if (
         [
           EnforcementActionEnum.ORDER,
@@ -259,17 +272,18 @@ const RequirementFormLeft: FC<RequirementFormLeftProps> = ({
           EnforcementActionEnum.AP_RECOMMENDATION,
           EnforcementActionEnum.VIOLATION_TICKET,
           EnforcementActionEnum.CHARGE_RECOMMENDATION,
-        ].includes(currentEnforcementAction?.id as EnforcementActionEnum) &&
+        ].includes(documentAction?.id as EnforcementActionEnum) &&
         hasEnforcementActionChanged &&
+        !isDocumentKept &&
         (orderExists || warningLetterExists || administrativePenaltyExists || violationTicketExists || chargeRecommendationExists)
       ) {
           const getDescription = () => {
-    if (currentEnforcementAction?.id === EnforcementActionEnum.AP_RECOMMENDATION) {
+    if (documentAction?.id === EnforcementActionEnum.AP_RECOMMENDATION) {
       return `A document already exists for the previous enforcement action (Referral to Administrative Penalty). 
 
 Changing it will delete the existing document so you can create a new one`;
     } else {
-      return `A document already exists for the previous enforcement action(${currentEnforcementAction?.name}). 
+      return `A document already exists for the previous enforcement action(${documentAction?.name}).
       Changing it will delete the existing document so you can create a new one`;
     }
   };
@@ -303,6 +317,7 @@ Changing it will delete the existing document so you can create a new one`;
     setClose,
     setOpen,
     setValue,
+    getValues,
     isReadOnly,
   ]);
 

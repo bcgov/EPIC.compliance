@@ -2,6 +2,8 @@
 import copy
 from datetime import datetime
 
+import pytest
+
 from compliance_api.models import db
 from compliance_api.models.compliance_finding import ComplianceFindingOptionEnum
 from compliance_api.models.enforcement_action import EnforcementActionOptionEnum
@@ -13,9 +15,12 @@ from compliance_api.models.administrative_penalty import (
 from compliance_api.models.inspection import InspectionRequirement, InspectionRequirementTypeEnum
 from compliance_api.models.inspection.inspection_req_enforcement_map import InspectionReqEnforcementMap
 from compliance_api.models.inspection.inspection_req_source_detail import InspectionReqSourceDetail
-from compliance_api.models.inspection_record import IRStatusEnum
+from compliance_api.models.inspection_record import InspectionRecord, IRStatusEnum
 from compliance_api.models.requirement_source import RequirementSourceEnum
 from compliance_api.services import InspectionService
+from compliance_api.services.inspection_requirement import InspectionRequirementService
+from compliance_api.services.report.case_file_management import CaseFileManagementReportGenerator
+from compliance_api.services.report.project_compliance import ProjectComplianceReportGenerator
 from compliance_api.services.service_utils import ServiceUtils
 from compliance_api.services.inspection_record.inspection_record_builder import InspectionRecordDataBuilder
 from tests.utilities.factory_scenario import InspectionScenario
@@ -616,3 +621,205 @@ class TestEnforcementSummaryAdvisory:
         db.session.commit()
 
         assert ServiceUtils.get_enforcement_action(requirement, IRStatusEnum.FINAL.value) == "Advisory"
+
+
+class TestEnforcementSummaryReferralToOrder:
+    """Referral to Order in the Enforcement Summary and the requirement's Enforcement Action."""
+
+    AP = EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION
+    ORDER = EnforcementActionOptionEnum.ORDER
+    REFERRAL = EnforcementActionOptionEnum.REFERRAL_TO_ORDER
+    REFERRAL_TEXT = (
+        "Test Mining Ltd. may be issued an Order under Section 53 of the <i>Environmental Assessment Act</i> (2018) "
+        "and will be provided additional information regarding the potential Order."
+    )
+
+    @pytest.fixture(autouse=True)
+    def setup(self, mocker):
+        """Allow access for every test."""
+        mocker.patch("compliance_api.auth.jwt.contains_role", return_value=True)
+
+    def _create_requirement(
+        self, inspection_id, actions, condition_number, sort_order=1, source=RequirementSourceEnum.SCHEDULE_B
+    ):
+        """Create an Out requirement carrying the given enforcement actions, inserted in order."""
+        requirement = InspectionRequirement(
+            inspection_id=inspection_id,
+            summary="Requirement summary",
+            topic_id=1,
+            req_type=InspectionRequirementTypeEnum.REQ,
+            compliance_finding_id=ComplianceFindingOptionEnum.OUT.value,
+            findings="finding",
+            sort_order=sort_order,
+            is_active=True,
+            is_deleted=False,
+        )
+        db.session.add(requirement)
+        db.session.flush()
+        for action in actions:
+            db.session.add(InspectionReqEnforcementMap(
+                enforcement_action_id=action.value, requirement_id=requirement.id
+            ))
+            db.session.flush()
+        db.session.add(InspectionReqSourceDetail(
+            requirement_id=requirement.id,
+            requirement_source_id=source.value,
+            condition_number=condition_number,
+            source_title="Source title",
+            description="Source description",
+        ))
+        db.session.commit()
+        return requirement
+
+    def _create_ap_record(self, inspection_id, *requirement_ids):
+        """Create an AP record linked to the requirements."""
+        penalty = AdministrativePenalty(
+            inspection_id=inspection_id,
+            referral_status=ReferralStatusEnum.PREPARING_REFERRAL_FOR_AEO,
+        )
+        db.session.add(penalty)
+        db.session.flush()
+        for requirement_id in requirement_ids:
+            db.session.add(AdministrativePenaltyInspectionRequirementMap(
+                administrative_penalty_id=penalty.id, inspection_requirement_id=requirement_id
+            ))
+        db.session.commit()
+
+    def _build_enforcement_summary(self, inspection, ir_status=IRStatusEnum.FINAL):
+        builder = InspectionRecordDataBuilder(inspection, ir_status.value)
+        builder.data["project_details"] = TestEnforcementSummaryAPHandling._PROJECT_DETAILS
+        builder.build_enforcement_summary()
+        return " ".join((builder.data.get("enforcement_summary") or "").split())
+
+    def test_sentence_shown_without_a_record(self, created_inspection):
+        """The Final sentence needs no record, and the closing paragraph follows once."""
+        self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+
+        summary = self._build_enforcement_summary(created_inspection)
+
+        assert "Test Mining Ltd. is not compliant with Condition 7 of" in summary
+        assert f"{self.REFERRAL_TEXT} See Requirement 1 for further information." in summary
+        assert summary.count("EA C&amp;E may inspect to determine if") == 1
+
+    def test_requirements_merged_and_grouped_by_source(self, created_inspection):
+        """Several requirements give one sentence, grouped by source, in requirement order."""
+        self._create_requirement(created_inspection.id, [self.REFERRAL], "9", sort_order=3)
+        self._create_requirement(
+            created_inspection.id, [self.REFERRAL], "8", sort_order=2, source=RequirementSourceEnum.EAC_CERTIFICATE
+        )
+        self._create_requirement(created_inspection.id, [self.REFERRAL], "7", sort_order=1)
+
+        summary = self._build_enforcement_summary(created_inspection)
+
+        assert summary.count("may be issued an Order") == 1
+        assert summary.index("Condition 7, Condition 9 of") < summary.index("Condition 8 of")
+        assert "See Requirement 1, Requirement 2, Requirement 3 for further information." in summary
+
+    def test_not_disclosed_on_preliminary_record(self, created_inspection):
+        """The Preliminary record has no sentence and reads To Be Determined."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+
+        assert self._build_enforcement_summary(created_inspection, IRStatusEnum.PRELIMINARY) == ""
+        assert (
+            ServiceUtils.get_enforcement_action(requirement, IRStatusEnum.PRELIMINARY.value) == "To Be Determined"
+        )
+
+    def test_enforcement_action_on_final_record(self, created_inspection):
+        """The Final record points to the Enforcement Summary."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+
+        assert (
+            ServiceUtils.get_enforcement_action(requirement, IRStatusEnum.FINAL.value)
+            == "Referral to Order - Refer to Enforcement Summary"
+        )
+
+    def test_grid_case_file_and_reports_show_name_without_status_or_number(self, created_inspection):
+        """Every list shows Referral to Order by name, with no status or document number."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+
+        requirement.summary = "Referral to Order list views"
+        # Reports only list inspections that have an inspection record
+        db.session.add(InspectionRecord(
+            inspection_id=created_inspection.id,
+            ir_status_id=IRStatusEnum.PRELIMINARY.value,
+        ))
+        db.session.commit()
+
+        grid_rows, _ = InspectionRequirementService.get_all_inspection_requirements(
+            {"summary": requirement.summary}
+        )
+        grid_row = next(item for item in grid_rows if item["id"] == requirement.id)
+        assert grid_row["enforcement_action"]["name"] == "Referral to Order"
+        assert not grid_row["status"] and not grid_row["progress"] and not grid_row["enforcement_number"]
+
+        inspections = InspectionService.get_inspection_details(created_inspection.case_file_id)
+        details = next(item for item in inspections if item.id == created_inspection.id).requirement_details
+        assert [detail["enforcement_action"] for detail in details] == [
+            {"id": self.REFERRAL.value, "name": "Referral to Order"}
+        ]
+
+        project_report = ProjectComplianceReportGenerator({"project_id": created_inspection.project_id})
+        case_file_report = CaseFileManagementReportGenerator({})
+        for rows in (
+            project_report._format_inspection_requirements_data(
+                project_report._build_inspection_requirements_query(created_inspection.project_id).all()
+            ),
+            case_file_report._format_inspections_tab_data(case_file_report._build_inspections_tab_query().all()),
+        ):
+            row = next(row for row in rows if row["enforcement_action"] == "Referral to Order")
+            assert not row["enforcement_status"] and not row["enforcement_document_number"]
+
+    def test_ap_on_same_requirement_behaves_as_added_to_order(self, created_inspection):
+        """AP added to Referral to Order appears only once its record exists, after the referral sentence."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL, self.AP], "7")
+
+        summary = self._build_enforcement_summary(created_inspection)
+        assert self.REFERRAL_TEXT in summary
+        assert "administrative penalty" not in summary
+
+        self._create_ap_record(created_inspection.id, requirement.id)
+        summary = self._build_enforcement_summary(created_inspection)
+        assert summary.index(self.REFERRAL_TEXT) < summary.index("In addition, the findings for Requirement 1 may be")
+
+    def test_ap_on_another_requirement_stays_standalone(self, created_inspection):
+        """An AP-only requirement keeps its stand-alone sentence when another requirement has Referral to Order."""
+        self._create_requirement(created_inspection.id, [self.REFERRAL], "7", sort_order=1)
+        self._create_requirement(created_inspection.id, [self.AP], "8", sort_order=2)
+
+        summary = self._build_enforcement_summary(created_inspection)
+
+        assert self.REFERRAL_TEXT in summary
+        assert "The findings for Requirement 2 may be referred to a decision maker" in summary
+        assert "In addition" not in summary
+
+    @pytest.mark.parametrize("recorded", [(), (0,), (1,), (0, 1)])
+    def test_ap_wording_chosen_per_requirement(self, created_inspection, recorded):
+        """An AP-only requirement keeps its stand-alone sentence beside one with Referral to Order and AP."""
+        requirement_ids = [
+            self._create_requirement(created_inspection.id, actions, condition, sort_order=sort_order).id
+            for sort_order, (actions, condition) in enumerate(
+                [([self.REFERRAL, self.AP], "7"), ([self.AP], "8")], start=1
+            )
+        ]
+        if recorded:
+            self._create_ap_record(created_inspection.id, *(requirement_ids[index] for index in recorded))
+
+        summary = self._build_enforcement_summary(created_inspection)
+
+        assert summary.count("Test Mining Ltd. is not compliant with Condition 8 of") == 1
+        assert summary.count("The findings for Requirement 2 may be referred to a decision maker") == 1
+        assert summary.count("In addition, the findings for Requirement 1 may be") == (1 if 0 in recorded else 0)
+        assert "In addition, the findings for Requirement 2" not in summary
+        assert "Requirement 1, Requirement 2" not in summary
+
+    @pytest.mark.parametrize("primary", [ORDER, REFERRAL])
+    @pytest.mark.parametrize("secondary", [
+        AP, EnforcementActionOptionEnum.CHARGE_RECOMMENDATION, EnforcementActionOptionEnum.VIOLATION_TICKET
+    ])
+    def test_primary_action_sorted_first(self, created_inspection, primary, secondary):
+        """The primary action comes first even when the second action was stored first."""
+        requirement = self._create_requirement(created_inspection.id, [secondary, primary], "7")
+
+        assert [action.enforcement_action_id for action in requirement.sorted_enforcement_actions] == [
+            primary.value, secondary.value
+        ]

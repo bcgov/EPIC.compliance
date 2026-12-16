@@ -84,6 +84,12 @@ export const requirementSourceNumberType = (id: string): string => {
 };
 
 
+// Enforcement actions that can carry a second ("Select if relevant") action.
+// They are always the primary action of the requirement.
+export const allowsSecondaryEnforcementAction = (actionId?: string): boolean =>
+  actionId === EnforcementActionEnum.ORDER ||
+  actionId === EnforcementActionEnum.REFERRAL_TO_ORDER;
+
 export const formatRequirementAPIData = (
   formData: InspectionRequirementFormData,
   reqType: string,
@@ -106,7 +112,7 @@ export const formatRequirementAPIData = (
     inspectionRequirementPayload.enforcement_action_ids = formData.enforcementAction?.id ? [formData.enforcementAction.id] : [];
     inspectionRequirementPayload.compliance_finding_id = formData.complianceFinding?.id ?? undefined;
 
-    if (formData.enforcementAction?.id === EnforcementActionEnum.ORDER && formData.enforcementActionExtra?.id) {
+    if (allowsSecondaryEnforcementAction(formData.enforcementAction?.id) && formData.enforcementActionExtra?.id) {
       inspectionRequirementPayload.enforcement_action_ids.push(formData.enforcementActionExtra.id);
     }
 
@@ -223,9 +229,13 @@ export const formatRequirementFormData = (requirement: InspectionRequirement): I
       relatedDocuments: relatedDocuments,
     };
   });
-  // Sort enforcement actions by ID
+  // Primary action first, then by ID
   const enforcementActions = requirement.enforcement_action_data.sort((a, b) => {
-    return Number(a.id) - Number(b.id);
+    return (
+      Number(allowsSecondaryEnforcementAction(b.id)) -
+        Number(allowsSecondaryEnforcementAction(a.id)) ||
+      Number(a.id) - Number(b.id)
+    );
   });
   return {
     id: requirement.id,

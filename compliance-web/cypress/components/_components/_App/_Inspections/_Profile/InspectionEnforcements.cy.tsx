@@ -373,6 +373,28 @@ describe("InspectionEnforcements", () => {
       cy.contains("Test Requirement 4").should("not.exist");
     });
 
+    it("shows one card per action for Referral to Order with a second action", () => {
+      queryClient.setQueryData(["inspection-requirements", mockInspection.id], [
+        {
+          ...mockRequirements[0],
+          enforcement_action_data: [
+            { id: EnforcementActionEnum.REFERRAL_TO_ORDER, name: "Referral to Order" },
+            { id: EnforcementActionEnum.AP_RECOMMENDATION, name: "AP Recommendation" },
+          ],
+        },
+      ]);
+      queryClient.setQueryData(["inspection-orders", mockInspection.id], []);
+      queryClient.setQueryData(["inspection-warning-letters", mockInspection.id], []);
+      queryClient.setQueryData(["inspection-administrative-penalties", mockInspection.id], []);
+
+      mountComponent();
+
+      cy.contains("You have selected Referral to Order as an enforcement action").should("be.visible");
+      cy.contains("You have selected AP Recommendation as an enforcement action").should("be.visible");
+      // Only the second action has a create form
+      cy.get('button:contains("Proceed")').should("have.length", 1);
+    });
+
     it("handles requirements without enforcement actions", () => {
       const requirementsWithoutEnforcement = mockRequirements.map(req => ({
         ...req,
