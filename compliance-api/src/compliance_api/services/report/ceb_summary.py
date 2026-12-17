@@ -12,11 +12,12 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from sqlalchemy.orm import selectinload
 
+from compliance_api.models.administrative_penalty import DecisionEnum, ReferralStatusEnum, get_ap_decision
 from compliance_api.models.case_file import CaseFile
 from compliance_api.models.complaint import Complaint
 from compliance_api.models.complaint.complaint_option import ComplaintSourceEnum
 from compliance_api.models.complaint.complaint_resolution import ComplaintResolutionEnum
-from compliance_api.models.enforcement_action import EnforcementActionOption
+from compliance_api.models.enforcement_action import EnforcementActionOption, EnforcementActionOptionEnum
 from compliance_api.models.inspection.inspection import Inspection
 from compliance_api.models.inspection.inspection_requirement import InspectionRequirement
 from compliance_api.models.inspection_record import InspectionRecord
@@ -32,6 +33,7 @@ from compliance_api.services.report.utils.utils import (
     get_project_details,
     populate_template_table_sheet,
     reorder_pivot_column_items,
+    set_pivot_report_filter,
     sort_dataframe_for_pivot_order,
 )
 from compliance_api.services.service_utils import ServiceUtils
@@ -41,6 +43,9 @@ COMPLAINTS_INSIGHTS_SHEET = "ComplaintsInsights"
 COMPLAINT_TURNAROUND_TITLE = "Complaint Response Turnaround (Calendar Days)"
 COMPLAINT_TURNAROUND_DAY_COLUMNS = {"days_to_initial_response", "days_to_final_response"}
 THIN_SIDE = Side(style="thin")
+AP_RECOMMENDATION = "Administrative Penalty Recommendation"
+AP_PIVOT_NAMES = ("Administrative Penalty Summary", "Administrative Penalties by Project")
+CURRENCY_FORMAT = '"$"#,##0.00'
 
 
 class CEBSummaryReportGenerator(BaseReportGenerator):
@@ -187,6 +192,14 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
             columns=enforcements_columns,
             headers=enforcements_headers,
         )
+        self._format_penalty_amount_cells(workbook["Enforcement"])
+        set_pivot_report_filter(
+            workbook["InspectionInsights"],
+            pivot_names=AP_PIVOT_NAMES,
+            field_name="Enforcement Action",
+            selected_value=AP_RECOMMENDATION,
+            source_values=enforcements_data_frame["enforcement_action"],
+        )
         populate_template_table_sheet(
             workbook=workbook,
             sheet_name="Requirements",
@@ -292,6 +305,7 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
             if key in seen_document_keys:
                 continue
             seen_document_keys.add(key)
+            decision, penalty_amount = self._get_ap_decision_and_amount(row)
 
             item = {
                 "ir_number": row.ir_number,
@@ -302,6 +316,8 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
                 "enforcement_action": row.enforcement_action,
                 "enforcement_document_number": enforcement_document_number,
                 "enforcement_status": raw_enforcement_status.value if raw_enforcement_status else None,
+                "decision": decision.value if decision else None,
+                "penalty_amount": penalty_amount,
                 "ir_issuance_date": row.ir_date_issued.astimezone(BC_TIMEZONE).strftime("%Y-%m-%d")
                 if row.ir_date_issued else None,
                 "primary_officer": self._format_primary_officer_name(row),
@@ -311,6 +327,35 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
             result.append(item)
 
         return result
+
+    @staticmethod
+    def _get_ap_decision_and_amount(row):
+        """Return the decision and current penalty amount of an AP row, or (None, None) for other actions.
+
+        The amount is shown only for an issued AP (Referred to AEO with AP Issued) and under judicial
+        review, where a saved JR amount replaces the original.
+        """
+        if row.enforcement_action_id != EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value:
+            return None, None
+
+        status = row.admin_penalty_status
+        decision = get_ap_decision(status, row.admin_penalty_decision, row.admin_penalty_jr_decision)
+        amount = None
+        if status == ReferralStatusEnum.REFERRED_TO_AEO and decision == DecisionEnum.AP_ISSUED:
+            amount = row.admin_penalty_amount
+        elif status == ReferralStatusEnum.JUDICIAL_REVIEW:
+            # None check: a judicial review can reduce the amount to 0
+            amount = row.admin_penalty_jr_new_amount
+            if amount is None:
+                amount = row.admin_penalty_amount
+        return decision, amount
+
+    @staticmethod
+    def _format_penalty_amount_cells(worksheet):
+        """Show the Penalty Amount column as currency."""
+        column = next(cell.column for cell in worksheet[1] if cell.value == "Penalty Amount")
+        for row_number in range(2, worksheet.max_row + 1):
+            worksheet.cell(row=row_number, column=column).number_format = CURRENCY_FORMAT
 
     def _format_requirements_tab_data(self, data):
         """Format requirements data for excel export."""
@@ -541,6 +586,8 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
             "Enforcement Action",
             "Enforcement Document Number",
             "Enforcement Status",
+            "Decision",
+            "Penalty Amount",
             "IR Issuance Date",
             "Primary Officer",
             "Inspection Status",
@@ -556,6 +603,8 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
             "enforcement_action",
             "enforcement_document_number",
             "enforcement_status",
+            "decision",
+            "penalty_amount",
             "ir_issuance_date",
             "primary_officer",
             "inspection_status",

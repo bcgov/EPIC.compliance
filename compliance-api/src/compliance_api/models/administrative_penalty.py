@@ -42,6 +42,18 @@ class JudicialReviewDecisionEnum(Enum):
     UPHELD = "Upheld"
 
 
+def get_ap_decision(referral_status, decision=None, jr_decision=None):
+    """Return the decision that applies to an AP's status.
+
+    The DM decision when referred to AEO, the JR decision under judicial review, otherwise None.
+    """
+    if referral_status == ReferralStatusEnum.REFERRED_TO_AEO:
+        return decision
+    if referral_status == ReferralStatusEnum.JUDICIAL_REVIEW:
+        return jr_decision
+    return None
+
+
 def get_ap_enforcement_status(referral_status, decision=None, jr_decision=None):
     """Return the Enforcement Status {id, name} shown for an AP.
 
@@ -51,11 +63,7 @@ def get_ap_enforcement_status(referral_status, decision=None, jr_decision=None):
     """
     if referral_status is None:
         return None
-    suffix = None
-    if referral_status == ReferralStatusEnum.REFERRED_TO_AEO:
-        suffix = decision
-    elif referral_status == ReferralStatusEnum.JUDICIAL_REVIEW:
-        suffix = jr_decision
+    suffix = get_ap_decision(referral_status, decision, jr_decision)
     if suffix is None:
         return {"id": referral_status.name, "name": referral_status.value}
     return {"id": suffix.name, "name": f"{referral_status.value} - {suffix.value}"}
