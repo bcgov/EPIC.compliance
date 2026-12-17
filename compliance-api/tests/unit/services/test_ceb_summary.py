@@ -19,6 +19,7 @@ from compliance_api.models.case_file import CaseFile
 from compliance_api.models.complaint.complaint import Complaint, ComplaintStatusEnum
 from compliance_api.models.complaint.complaint_option import ComplaintSource, ComplaintSourceEnum
 from compliance_api.models.complaint.complaint_resolution import ComplaintResolutionEnum
+from compliance_api.models.enforcement_action import EnforcementActionOptionEnum
 from compliance_api.models.inspection.inspection_req_enforcement_map import InspectionReqEnforcementMap
 from compliance_api.models.inspection.inspection_attendance import InspectionAttendance
 from compliance_api.models.inspection.inspection_firstnation import InspectionFirstnation
@@ -35,7 +36,7 @@ from compliance_api.utils.datetime import BC_TIMEZONE
 fake = Faker()
 
 AP_ACTION = "Administrative Penalty Recommendation"
-AP_ACTION_ID = 6
+AP_ACTION_ID = EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value
 AP_SUMMARY_PIVOT = "Administrative Penalty Summary"
 AP_PROJECT_PIVOT = "Administrative Penalties by Project"
 # Every status an enforcement row can have, across all enforcement actions
@@ -253,13 +254,15 @@ class TestCEBSummaryReportGenerator:
             assert table_start_col > pivot_end_col
 
     @pytest.mark.parametrize("status, fields, expected", [
-        (ReferralStatusEnum.PREPARING_REFERRAL_FOR_AEO, {}, (None, None)),
-        (ReferralStatusEnum.AP_NOT_PROCEEDING, {}, (None, None)),
-        (ReferralStatusEnum.REFERRED_TO_AEO, {}, (None, None)),
+        # Amounts left on an AP that is not issued are not shown
+        (ReferralStatusEnum.PREPARING_REFERRAL_FOR_AEO, {"amount": 500}, (None, None)),
+        (ReferralStatusEnum.AP_NOT_PROCEEDING, {"amount": 500}, (None, None)),
+        (ReferralStatusEnum.REFERRED_TO_AEO, {"amount": 500}, (None, None)),
         (ReferralStatusEnum.REFERRED_TO_AEO,
          {"decision": DecisionEnum.AP_ISSUED, "amount": 500}, (DecisionEnum.AP_ISSUED, 500)),
+        # The form saves 0 for an AP Not Proceeding decision
         (ReferralStatusEnum.REFERRED_TO_AEO,
-         {"decision": DecisionEnum.AP_NOT_PROCEEDING}, (DecisionEnum.AP_NOT_PROCEEDING, None)),
+         {"decision": DecisionEnum.AP_NOT_PROCEEDING, "amount": 0}, (DecisionEnum.AP_NOT_PROCEEDING, None)),
         # Judicial review started, nothing decided yet: DM decision is not shown, original amount is
         (ReferralStatusEnum.JUDICIAL_REVIEW,
          {"decision": DecisionEnum.AP_ISSUED, "amount": 500}, (None, 500)),
@@ -280,7 +283,8 @@ class TestCEBSummaryReportGenerator:
     def test_get_ap_decision_and_amount_blank_for_other_actions(self):
         """Test a requirement's other enforcement actions do not show its AP decision and amount."""
         row = self._ap_row(
-            5, ReferralStatusEnum.REFERRED_TO_AEO, decision=DecisionEnum.AP_ISSUED, amount=500
+            EnforcementActionOptionEnum.ORDER.value, ReferralStatusEnum.REFERRED_TO_AEO,
+            decision=DecisionEnum.AP_ISSUED, amount=500,
         )
         assert ceb_summary.CEBSummaryReportGenerator._get_ap_decision_and_amount(row) == (None, None)
 

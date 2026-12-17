@@ -12,7 +12,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from sqlalchemy.orm import selectinload
 
-from compliance_api.models.administrative_penalty import ReferralStatusEnum
+from compliance_api.models.administrative_penalty import DecisionEnum, ReferralStatusEnum, get_ap_decision
 from compliance_api.models.case_file import CaseFile
 from compliance_api.models.complaint import Complaint
 from compliance_api.models.complaint.complaint_option import ComplaintSourceEnum
@@ -330,18 +330,24 @@ class CEBSummaryReportGenerator(BaseReportGenerator):
 
     @staticmethod
     def _get_ap_decision_and_amount(row):
-        """Return the decision and current penalty amount of an AP row, or (None, None) for other actions."""
+        """Return the decision and current penalty amount of an AP row, or (None, None) for other actions.
+
+        The amount is shown only for an issued AP (Referred to AEO with AP Issued) and under judicial
+        review, where a saved JR amount replaces the original.
+        """
         if row.enforcement_action_id != EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value:
             return None, None
 
-        decision = {
-            ReferralStatusEnum.REFERRED_TO_AEO: row.admin_penalty_decision,
-            ReferralStatusEnum.JUDICIAL_REVIEW: row.admin_penalty_jr_decision,
-        }.get(row.admin_penalty_status)
-        # None check: a judicial review can reduce the amount to 0
-        amount = row.admin_penalty_jr_new_amount
-        if amount is None:
+        status = row.admin_penalty_status
+        decision = get_ap_decision(status, row.admin_penalty_decision, row.admin_penalty_jr_decision)
+        amount = None
+        if status == ReferralStatusEnum.REFERRED_TO_AEO and decision == DecisionEnum.AP_ISSUED:
             amount = row.admin_penalty_amount
+        elif status == ReferralStatusEnum.JUDICIAL_REVIEW:
+            # None check: a judicial review can reduce the amount to 0
+            amount = row.admin_penalty_jr_new_amount
+            if amount is None:
+                amount = row.admin_penalty_amount
         return decision, amount
 
     @staticmethod
