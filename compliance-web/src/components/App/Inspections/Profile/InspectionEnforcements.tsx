@@ -181,6 +181,7 @@ const InspectionEnforcements: React.FC<InspectionEnforcementsProps> = ({
           requirement.enforcement_action_data.some((enforcement) =>
             [
               EnforcementActionEnum.WARNING_LETTER,
+              EnforcementActionEnum.REFERRAL_TO_ORDER,
               EnforcementActionEnum.ORDER,
               EnforcementActionEnum.AP_RECOMMENDATION,
               EnforcementActionEnum.CHARGE_RECOMMENDATION,
@@ -192,6 +193,17 @@ const InspectionEnforcements: React.FC<InspectionEnforcementsProps> = ({
       setRequirementEnforcements(filteredRequirements);
     }
   }, [inspectionRequirementsData]);
+  // All requirements marked for Referral to Order. No record can be created yet, so none are excluded
+  const nonProceededReferralToOrderRequirements = useMemo(
+    () =>
+      prepNonProceededRequirements({
+        requirements: requirementEnforcements ?? [],
+        reqIds: [],
+        enforcementActionType: EnforcementActionEnum.REFERRAL_TO_ORDER,
+      }),
+    [requirementEnforcements]
+  );
+
   // All requirements marked for Order for which no orders created yet
   const nonProceededOrderRequirements = useMemo(() => {
     if (!requirementEnforcements) return [];
@@ -657,6 +669,7 @@ const InspectionEnforcements: React.FC<InspectionEnforcementsProps> = ({
         <>
           {isEnforcementsAllowed &&
             [
+              ...nonProceededReferralToOrderRequirements,
               ...nonProceededOrderRequirements,
               ...nonProceededWarningLetterRequirements,
               ...nonProceededAPRequirements,

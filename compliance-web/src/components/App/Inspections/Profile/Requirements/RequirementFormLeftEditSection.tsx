@@ -13,6 +13,7 @@ import {
 import { useAgenciesData } from "@/hooks/useAgencies";
 import { useTopicsData } from "@/hooks/useTopics";
 import { Inspection } from "@/models/Inspection";
+import { allowsSecondaryEnforcementAction } from "./RequirementUtils";
 
 type RequirementFormLeftEditSectionProps = {
   isRegulatoryConsideration?: boolean;
@@ -172,7 +173,7 @@ const RequirementFormLeftEditSection: FC<
               }}
             />
           </Stack>
-          {enforcementAction?.id === EnforcementActionEnum.ORDER && (
+          {allowsSecondaryEnforcementAction(enforcementAction?.id) && (
             <Stack
               direction="row"
               gap={1}

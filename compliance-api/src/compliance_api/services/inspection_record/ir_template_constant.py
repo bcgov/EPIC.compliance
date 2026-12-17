@@ -92,6 +92,10 @@ ENFORCEMENT_SUMMARY = {
     compliant with {{ ','.join(condition_lines)}} of {{ eac }}. Order
     {{ order_no }} has been issued under {{ section_no }} of the <i>{{ act }}</i> ({{ act_year }}).
     See {{ sort_order_line }} for further information.</p>""",
+    "REFERRAL_TO_ORDER": """<p class="editor-paragraph" dir="ltr">{{ regulated_party }} is not
+    compliant with {{ ','.join(condition_lines)}} of {{ eac }}. {{ regulated_party }} may be issued
+    an Order under Section 53 of the <i>{{ act }}</i> ({{ act_year }}) and will be provided additional
+    information regarding the potential Order. See {{ sort_order_line }} for further information.</p>""",
     "ADMINISTRATIVE_PENALTY": """<p class="editor-paragraph" dir="ltr">In addition, the findings
     for {{ sort_order_line }} may be referred to a decision maker for consideration of
     an administrative penalty.</p>""",

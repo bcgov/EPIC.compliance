@@ -173,6 +173,7 @@ export enum EnforcementActionEnum {
   ADVISORY = "10",
   WARNING = "11",
   RESTORATIVE_JUSTICE = "12",
+  REFERRAL_TO_ORDER = "13",
 }
 
 export enum ViolationTicketStatus {

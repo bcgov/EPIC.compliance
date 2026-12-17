@@ -471,6 +471,13 @@ class InspectionRecordDataBuilder:
                         )
                         if summary_line:
                             enforcement_summary_lines.append(summary_line)
+                #  Referral to Order has no record; one merged sentence is built from the requirements
+                if action_id == EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value:
+                    enforcement_summary_lines.extend(
+                        self._generate_merged_lines_from_requirements(
+                            requirements, "REFERRAL_TO_ORDER"
+                        )
+                    )
                 #  _generate_enforcement_summary_lines_for_special_actions is only called for special actions
                 #  it handles multiple requirements at once for a single action
                 if EnforcementActionOptionEnum(action_id) in special_actions:
@@ -485,13 +492,24 @@ class InspectionRecordDataBuilder:
                         and present_special_action_ids
                         == {EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION}
                     )
-                    summary_lines = (
-                        self._generate_enforcement_summary_lines_for_special_actions(
-                            EnforcementActionOptionEnum(action_id),
-                            self.ir_status,
-                            ap_is_standalone=ap_is_standalone,
+                    referral_ids = {
+                        requirement.id
+                        for requirement in grouped_enforcementactions.get(
+                            EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value, []
                         )
-                    )
+                    }
+                    if ap_is_standalone and any(req.id in referral_ids for req in requirements):
+                        summary_lines = self._generate_ap_lines_with_referral_to_order(
+                            requirements, referral_ids
+                        )
+                    else:
+                        summary_lines = (
+                            self._generate_enforcement_summary_lines_for_special_actions(
+                                EnforcementActionOptionEnum(action_id),
+                                self.ir_status,
+                                ap_is_standalone=ap_is_standalone,
+                            )
+                        )
                     if summary_lines:
                         enforcement_summary_lines.extend(summary_lines)
         if len(enforcement_summary_lines) > 0:
@@ -603,8 +621,27 @@ class InspectionRecordDataBuilder:
         """Return the final object."""
         return self.data
 
-    def _generate_standalone_ap_lines_from_requirements(self, requirements):
-        """Generate standalone AP summary lines directly from requirements (no AP record needed)."""
+    def _generate_ap_lines_with_referral_to_order(self, ap_requirements, referral_ids):
+        """
+        Generate the AP lines when some AP requirements also have Referral to Order.
+
+        Those read as AP added to an Order ("In addition...", once the AP record exists). The
+        AP-only requirements keep the stand-alone sentence, which has the non-compliance statement.
+        """
+        lines = self._generate_enforcement_summary_lines_for_special_actions(
+            EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION,
+            self.ir_status,
+            requirement_ids=referral_ids,
+        )
+        ap_only_requirements = [req for req in ap_requirements if req.id not in referral_ids]
+        if ap_only_requirements:
+            lines += self._generate_merged_lines_from_requirements(
+                ap_only_requirements, "ADMINISTRATIVE_PENALTY_STANDALONE"
+            )
+        return lines
+
+    def _generate_merged_lines_from_requirements(self, requirements, template_key):
+        """Generate one merged summary line directly from requirements (no enforcement record needed)."""
         grouped_requirements = {}
         sort_order_line = []
 
@@ -634,16 +671,16 @@ class InspectionRecordDataBuilder:
 
         return [
             render_template_with_data(
-                "ENFORCEMENT_SUMMARY.ADMINISTRATIVE_PENALTY_STANDALONE",
-                ENFORCEMENT_SUMMARY.get("ADMINISTRATIVE_PENALTY_STANDALONE"),
+                f"ENFORCEMENT_SUMMARY.{template_key}",
+                ENFORCEMENT_SUMMARY.get(template_key),
                 data_to_be_rendered,
             )
         ]
 
     def _generate_enforcement_summary_lines_for_special_actions(
-        self, action, ir_status_id, ap_is_standalone=False
+        self, action, ir_status_id, ap_is_standalone=False, requirement_ids=None
     ):
-        """Generate enforcement summary lines for special actions."""
+        """Generate enforcement summary lines for special actions, limited to requirement_ids if given."""
         from compliance_api.models.inspection import InspectionRequirement as InspectionRequirementModel
 
         ap_template_key = (
@@ -719,7 +756,9 @@ class InspectionRecordDataBuilder:
                 )
                 if not ap_requirements:
                     return []
-                return self._generate_standalone_ap_lines_from_requirements(ap_requirements)
+                return self._generate_merged_lines_from_requirements(
+                    ap_requirements, "ADMINISTRATIVE_PENALTY_STANDALONE"
+                )
             return []
 
         if not self.data.get("project_details"):
@@ -756,6 +795,8 @@ class InspectionRecordDataBuilder:
         # Group maps by item ID for lookup
         maps_by_item_id = {}
         for req_map in all_requirement_maps:
+            if requirement_ids is not None and req_map.inspection_requirement_id not in requirement_ids:
+                continue
             item_id = getattr(req_map, foreign_key)
             if item_id not in maps_by_item_id:
                 maps_by_item_id[item_id] = []
@@ -930,10 +971,11 @@ class InspectionRecordDataBuilder:
                         grouped_requirements[enforcement_id] = []
                     grouped_requirements[enforcement_id].append(requirement)
 
-        #  Advisory is listed first; the remaining actions follow in id order
-        return dict(
-            sorted(
-                grouped_requirements.items(),
-                key=lambda item: (item[0] != EnforcementActionOptionEnum.ADVISORY.value, item[0]),
-            )
-        )
+        #  Advisory is listed first; the remaining actions follow in id order,
+        #  with Referral to Order directly before Order
+        def sort_key(action_id):
+            if action_id == EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value:
+                return True, EnforcementActionOptionEnum.ORDER.value, 0
+            return action_id != EnforcementActionOptionEnum.ADVISORY.value, action_id, 1
+
+        return dict(sorted(grouped_requirements.items(), key=lambda item: sort_key(item[0])))

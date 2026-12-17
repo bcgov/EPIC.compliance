@@ -16,6 +16,7 @@ def _make_req(id, sort_order, req_type=InspectionRequirementTypeEnum.REQ):
         compliance_finding=None,
         compliance_finding_id=None,
         enforcement_actions=[],
+        sorted_enforcement_actions=[],
         requirement_source_details=[],
     )
 

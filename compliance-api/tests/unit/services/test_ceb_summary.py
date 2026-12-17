@@ -253,6 +253,21 @@ class TestCEBSummaryReportGenerator:
             pivot_end_col = insights[pivot.location.ref.split(":")[1]].column
             assert table_start_col > pivot_end_col
 
+    def test_referral_to_order_is_its_own_value_with_blank_status_and_number(self):
+        """Referral to Order shows its own name, without status or document number."""
+        db.session.query(InspectionReqEnforcementMap).filter_by(requirement_id=self.insp_req.id).update(
+            {"enforcement_action_id": EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value}
+        )
+        db.session.commit()
+        generator = ceb_summary.CEBSummaryReportGenerator({"start_date": datetime.now() + timedelta(days=100)})
+        rows = generator._build_inspections_tab_query().all()
+
+        for items in (generator._format_enforcements_tab_data(rows), generator._format_requirements_tab_data(rows)):
+            assert len(items) == 1
+            assert items[0]["enforcement_action"] == "Referral to Order"
+            assert not items[0]["enforcement_status"]
+            assert not items[0]["enforcement_document_number"]
+
     @pytest.mark.parametrize("status, fields, expected", [
         # Amounts left on an AP that is not issued are not shown
         (ReferralStatusEnum.PREPARING_REFERRAL_FOR_AEO, {"amount": 500}, (None, None)),

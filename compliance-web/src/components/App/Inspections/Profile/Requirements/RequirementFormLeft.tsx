@@ -4,6 +4,7 @@ import { BCDesignTokens } from "epic.theme";
 import { EnforcementAction } from "@/models/EnforcementAction";
 import { useFormContext, useWatch } from "react-hook-form";
 import {
+  allowsSecondaryEnforcementAction,
   ComplianceFindingEnum,
   formatImagesToMentionList,
 } from "./RequirementUtils";
@@ -249,27 +250,36 @@ const RequirementFormLeft: FC<RequirementFormLeftProps> = ({
   useEffect(() => {
     // Only show confirmation modal when in edit mode and not readonly
     if (currentEnforcementAction && !isReadOnly) {
-      const hasEnforcementActionChanged =
-        currentEnforcementAction?.id !== enforcementAction?.id;
+      // Saving drops every action the new choice does not keep, and the API
+      // deletes the document of each dropped action. Warn about the first one.
+      const extraAction: EnforcementAction | undefined = getValues(
+        "enforcementActionExtra"
+      );
+      const withExtra = (primary?: EnforcementAction) =>
+        allowsSecondaryEnforcementAction(primary?.id)
+          ? [primary, extraAction]
+          : [primary];
+      const keptIds = withExtra(enforcementAction).map((action) => action?.id);
+      const documentExists: Record<string, boolean> = {
+        [EnforcementActionEnum.ORDER]: orderExists,
+        [EnforcementActionEnum.WARNING_LETTER]: warningLetterExists,
+        [EnforcementActionEnum.AP_RECOMMENDATION]: administrativePenaltyExists,
+        [EnforcementActionEnum.VIOLATION_TICKET]: violationTicketExists,
+        [EnforcementActionEnum.CHARGE_RECOMMENDATION]: chargeRecommendationExists,
+      };
+      const documentAction = withExtra(currentEnforcementAction).find(
+        (action) =>
+          action && !keptIds.includes(action.id) && documentExists[action.id]
+      );
 
-      if (
-        [
-          EnforcementActionEnum.ORDER,
-          EnforcementActionEnum.WARNING_LETTER,
-          EnforcementActionEnum.AP_RECOMMENDATION,
-          EnforcementActionEnum.VIOLATION_TICKET,
-          EnforcementActionEnum.CHARGE_RECOMMENDATION,
-        ].includes(currentEnforcementAction?.id as EnforcementActionEnum) &&
-        hasEnforcementActionChanged &&
-        (orderExists || warningLetterExists || administrativePenaltyExists || violationTicketExists || chargeRecommendationExists)
-      ) {
+      if (documentAction) {
           const getDescription = () => {
-    if (currentEnforcementAction?.id === EnforcementActionEnum.AP_RECOMMENDATION) {
+    if (documentAction?.id === EnforcementActionEnum.AP_RECOMMENDATION) {
       return `A document already exists for the previous enforcement action (Referral to Administrative Penalty). 
 
 Changing it will delete the existing document so you can create a new one`;
     } else {
-      return `A document already exists for the previous enforcement action(${currentEnforcementAction?.name}). 
+      return `A document already exists for the previous enforcement action(${documentAction?.name}).
       Changing it will delete the existing document so you can create a new one`;
     }
   };
@@ -303,6 +313,7 @@ Changing it will delete the existing document so you can create a new one`;
     setClose,
     setOpen,
     setValue,
+    getValues,
     isReadOnly,
   ]);
 

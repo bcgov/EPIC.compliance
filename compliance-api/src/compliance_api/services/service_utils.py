@@ -418,7 +418,7 @@ class ServiceUtils:  # pylint: disable=too-many-public-methods
     ):
         """Get the enforcement action based on the compliance finding and ir status."""
         enforcement_actions = [
-            action.enforcement_action for action in requirement.enforcement_actions
+            action.enforcement_action for action in requirement.sorted_enforcement_actions
         ]
         result = None
         if not ir_status:
@@ -459,6 +459,7 @@ class ServiceUtils:  # pylint: disable=too-many-public-methods
                     EnforcementActionOptionEnum.ORDER.value,
                     EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value,
                     EnforcementActionOptionEnum.WARNING_LETTER.value,
+                    EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value,
                 ]
                 for action in enforcement_actions
             ):
