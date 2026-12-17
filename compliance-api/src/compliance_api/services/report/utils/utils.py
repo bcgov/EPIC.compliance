@@ -1,6 +1,9 @@
 """Shared utility functions for report generation."""
 from flask import current_app
 
+from openpyxl.pivot.cache import SharedItems
+from openpyxl.pivot.fields import Text
+from openpyxl.pivot.table import FieldItem
 from openpyxl.utils import get_column_letter, column_index_from_string
 from openpyxl.utils.cell import coordinate_from_string
 
@@ -218,6 +221,30 @@ def reorder_pivot_column_items(workbook, field_name, desired_order):
 
         # Do NOT set refreshOnLoad - that causes Excel to rebuild item order from cache
         # cache.refreshOnLoad = True
+
+
+def set_pivot_report_filter(worksheet, pivot_names, field_name, selected_value, source_values):
+    """Pre-set the report filter of the named pivots to selected_value.
+
+    The filter points at an item index in the pivot cache, so the cache items are
+    filled from the report data first. They keep first-occurrence order, which is the
+    order Excel gives them on refresh, so other pivots on the cache are not reordered.
+    """
+    filtered_pivots = [pivot for pivot in worksheet._pivots if pivot.name in pivot_names]
+    cache = filtered_pivots[0].cache
+    field_idx = next(idx for idx, field in enumerate(cache.cacheFields) if field.name == field_name)
+
+    values = list(dict.fromkeys([*source_values, selected_value]))
+    cache.cacheFields[field_idx].sharedItems = SharedItems(_fields=[Text(v=value) for value in values])
+
+    for pivot in worksheet._pivots:
+        if pivot.cache is cache and pivot.pivotFields[field_idx].items:
+            pivot.pivotFields[field_idx].items = [
+                *(FieldItem(x=idx) for idx in range(len(values))), FieldItem(t="default")
+            ]
+    for pivot in filtered_pivots:
+        page_field = next(field for field in pivot.pageFields if field.fld == field_idx)
+        page_field.item = values.index(selected_value)
 
 
 def compact_pivot_tables(workbook, gap_columns=1):
