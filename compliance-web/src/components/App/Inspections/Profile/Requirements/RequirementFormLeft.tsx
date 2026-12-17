@@ -250,33 +250,29 @@ const RequirementFormLeft: FC<RequirementFormLeftProps> = ({
   useEffect(() => {
     // Only show confirmation modal when in edit mode and not readonly
     if (currentEnforcementAction && !isReadOnly) {
-      const hasEnforcementActionChanged =
-        currentEnforcementAction?.id !== enforcementAction?.id;
+      // Saving drops every action the new choice does not keep, and the API
+      // deletes the document of each dropped action. Warn about the first one.
+      const extraAction: EnforcementAction | undefined = getValues(
+        "enforcementActionExtra"
+      );
+      const withExtra = (primary?: EnforcementAction) =>
+        allowsSecondaryEnforcementAction(primary?.id)
+          ? [primary, extraAction]
+          : [primary];
+      const keptIds = withExtra(enforcementAction).map((action) => action?.id);
+      const documentExists: Record<string, boolean> = {
+        [EnforcementActionEnum.ORDER]: orderExists,
+        [EnforcementActionEnum.WARNING_LETTER]: warningLetterExists,
+        [EnforcementActionEnum.AP_RECOMMENDATION]: administrativePenaltyExists,
+        [EnforcementActionEnum.VIOLATION_TICKET]: violationTicketExists,
+        [EnforcementActionEnum.CHARGE_RECOMMENDATION]: chargeRecommendationExists,
+      };
+      const documentAction = withExtra(currentEnforcementAction).find(
+        (action) =>
+          action && !keptIds.includes(action.id) && documentExists[action.id]
+      );
 
-      // Referral to Order has no document of its own, so an existing document
-      // belongs to the second action. It is deleted only if that action is dropped.
-      const isReferralToOrder =
-        currentEnforcementAction.id === EnforcementActionEnum.REFERRAL_TO_ORDER;
-      const documentAction: EnforcementAction | undefined = isReferralToOrder
-        ? getValues("enforcementActionExtra")
-        : currentEnforcementAction;
-      const isDocumentKept =
-        isReferralToOrder &&
-        (allowsSecondaryEnforcementAction(enforcementAction?.id) ||
-          enforcementAction?.id === documentAction?.id);
-
-      if (
-        [
-          EnforcementActionEnum.ORDER,
-          EnforcementActionEnum.WARNING_LETTER,
-          EnforcementActionEnum.AP_RECOMMENDATION,
-          EnforcementActionEnum.VIOLATION_TICKET,
-          EnforcementActionEnum.CHARGE_RECOMMENDATION,
-        ].includes(documentAction?.id as EnforcementActionEnum) &&
-        hasEnforcementActionChanged &&
-        !isDocumentKept &&
-        (orderExists || warningLetterExists || administrativePenaltyExists || violationTicketExists || chargeRecommendationExists)
-      ) {
+      if (documentAction) {
           const getDescription = () => {
     if (documentAction?.id === EnforcementActionEnum.AP_RECOMMENDATION) {
       return `A document already exists for the previous enforcement action (Referral to Administrative Penalty). 

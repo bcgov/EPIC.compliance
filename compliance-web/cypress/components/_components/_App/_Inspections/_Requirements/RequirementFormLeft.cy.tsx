@@ -5,6 +5,7 @@ import { useModal } from "@/store/modalStore";
 import {
   AdministrativePenaltyStatus,
   EnforcementActionEnum,
+  OrderProgressEnum,
 } from "@/utils/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FormProvider, useForm } from "react-hook-form";
@@ -32,7 +33,11 @@ const apRecommendation = {
 
 describe("RequirementFormLeft change enforcement action warning", () => {
   // The requirement has a draft AP linked to it, as its second action
-  const changeAction = (from: EnforcementAction, to: EnforcementAction) => {
+  const changeAction = (
+    from: EnforcementAction,
+    to: EnforcementAction,
+    orders: object[] = []
+  ) => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: Infinity, retry: false } },
     });
@@ -40,8 +45,8 @@ describe("RequirementFormLeft change enforcement action warning", () => {
       ["enforcement-actions"],
       [warningLetter, referralToOrder, order, apRecommendation]
     );
+    queryClient.setQueryData(["inspection-orders", mockInspection.id], orders);
     [
-      "inspection-orders",
       "inspection-warning-letters",
       "inspection-violation-tickets",
       "inspection-charge-recommendations",
@@ -114,10 +119,30 @@ describe("RequirementFormLeft change enforcement action warning", () => {
     });
   });
 
-  it("still warns when changing from Order", () => {
+  it("names the second action's document when changing from Order deletes it", () => {
     changeAction(order, warningLetter);
 
     cy.contains(MODAL_TITLE).should("be.visible");
+    cy.contains("(Referral to Administrative Penalty)").should("be.visible");
+    cy.contains("(Order)").should("not.exist");
+  });
+
+  it("names the Order when changing from Order deletes the Order", () => {
+    changeAction(order, warningLetter, [
+      {
+        id: 1,
+        order_progress: { id: OrderProgressEnum.DRAFTING },
+        order_requirement_maps: [{ inspection_requirement_id: REQUIREMENT_ID }],
+      },
+    ]);
+
+    cy.contains(MODAL_TITLE).should("be.visible");
     cy.contains("(Order)").should("be.visible");
+  });
+
+  it("does not warn when changing from Order to Referral to Order keeps the only document", () => {
+    changeAction(order, referralToOrder);
+
+    cy.contains(MODAL_TITLE).should("not.exist");
   });
 });

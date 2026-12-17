@@ -733,6 +733,19 @@ class TestEnforcementSummaryReferralToOrder:
             == "Referral to Order - Refer to Enforcement Summary"
         )
 
+    @pytest.mark.parametrize("primary", [REFERRAL, ORDER])
+    def test_enforcement_action_on_final_record_lists_primary_first(self, created_inspection, primary):
+        """The primary action is named first, even when the second action was stored first."""
+        requirement = self._create_requirement(
+            created_inspection.id, [EnforcementActionOptionEnum.VIOLATION_TICKET, primary], "7"
+        )
+        primary_name = "Referral to Order" if primary == self.REFERRAL else "Order"
+
+        assert (
+            ServiceUtils.get_enforcement_action(requirement, IRStatusEnum.FINAL.value)
+            == f"{primary_name}, Violation Ticket - Refer to Enforcement Summary"
+        )
+
     def test_grid_case_file_and_reports_show_name_without_status_or_number(self, created_inspection):
         """Every list shows Referral to Order by name, with no status or document number."""
         requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
