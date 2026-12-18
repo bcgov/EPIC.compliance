@@ -262,6 +262,8 @@ const RequirementFormLeft: FC<RequirementFormLeftProps> = ({
       const keptIds = withExtra(enforcementAction).map((action) => action?.id);
       const documentExists: Record<string, boolean> = {
         [EnforcementActionEnum.ORDER]: orderExists,
+        // A Referral to Order's document is a Draft Order, kept with the Orders
+        [EnforcementActionEnum.REFERRAL_TO_ORDER]: orderExists,
         [EnforcementActionEnum.WARNING_LETTER]: warningLetterExists,
         [EnforcementActionEnum.AP_RECOMMENDATION]: administrativePenaltyExists,
         [EnforcementActionEnum.VIOLATION_TICKET]: violationTicketExists,

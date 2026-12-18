@@ -27,3 +27,10 @@ class EnforcementActionOption(OptionModel):
     """Requirement source."""
 
     __tablename__ = "enforcement_action_options"
+
+
+# Enforcement actions whose document is a row in the orders table: an Order, or a Draft Order for Referral to Order
+ORDER_ENFORCEMENT_ACTION_IDS = (
+    EnforcementActionOptionEnum.ORDER.value,
+    EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value,
+)

@@ -1173,6 +1173,8 @@ def _build_enforcement_query(inspection_ids: list):
             and_(
                 OrderModel.inspection_id == InspectionModel.id,
                 OrderModel.order_status.notin_(OrderModel.get_closed_statuses()),
+                # A Draft Order (Referral to Order) never keeps the case file open
+                OrderModel.is_draft.is_(False),
                 OrderModel.is_active.is_(True),
                 OrderModel.is_deleted.is_(False),
             ),

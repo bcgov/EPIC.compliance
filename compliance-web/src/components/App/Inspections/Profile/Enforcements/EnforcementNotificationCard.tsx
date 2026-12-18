@@ -48,24 +48,21 @@ const EnforcementNotificationCard = ({
             for <strong>{requirement.summary}</strong>. Please proceed to create
             it.
           </Typography>
-          {/* Referral to Order has no create form yet, so there is nothing to proceed to */}
-          {enforcementType.id !== EnforcementActionEnum.REFERRAL_TO_ORDER && (
-            <Box sx={{ mt: 1, display: "flex", justifyContent: "flex-end" }}>
-              <Button
-                variant="contained"
-                color="secondary"
-                size="small"
-                onClick={() =>
-                  openEnforcementModal(
-                    enforcementType.id as EnforcementActionEnum,
-                    requirement
-                  )
-                }
-              >
-                Proceed
-              </Button>
-            </Box>
-          )}
+          <Box sx={{ mt: 1, display: "flex", justifyContent: "flex-end" }}>
+            <Button
+              variant="contained"
+              color="secondary"
+              size="small"
+              onClick={() =>
+                openEnforcementModal(
+                  enforcementType.id as EnforcementActionEnum,
+                  requirement
+                )
+              }
+            >
+              Proceed
+            </Button>
+          </Box>
         </Box>
         <IconButton
           aria-label="close"

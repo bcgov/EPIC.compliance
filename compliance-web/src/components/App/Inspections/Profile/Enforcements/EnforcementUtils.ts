@@ -6,6 +6,7 @@ import {
   EnforcementActionEnum,
   hasLinkedEnforcementDeleteWarning,
   IRProgressEnum,
+  ORDER_DOCUMENT_NAME,
   WarningLetterStatusEnum,
 } from "@/utils/constants";
 import * as yup from "yup";
@@ -322,15 +323,21 @@ export const ENFORCEMENT_TYPES = {
   WARNING_LETTER: EnforcementActionEnum.WARNING_LETTER,
 } as const;
 
+// "Draft Order" or "Order", for titles, buttons and messages about an order row
+export const getOrderDocumentName = (isDraft?: boolean) =>
+  isDraft ? ORDER_DOCUMENT_NAME.DRAFT_ORDER : ORDER_DOCUMENT_NAME.ORDER;
+
 // Common notification messages
 export const ENFORCEMENT_MESSAGES = {
   ORDER_CREATED: (orderNumber: string) => `Order ${orderNumber} created`,
+  DRAFT_ORDER_CREATED: (orderNumber: string) => `Draft Order ${orderNumber} created`,
   WARNING_LETTER_CREATED: (warningLetterNumber: string) => `Warning Letter ${warningLetterNumber} created`,
   ADMINISTRATIVE_PENALTY_CREATED: (administrativePenaltyNumber: string) => `Administrative Penalty ${administrativePenaltyNumber} created`,
   CHARGE_RECOMMENDATION_CREATED: (chargeRecommendationNumber: string) => `Charge Recommendation ${chargeRecommendationNumber} created`,
   VIOLATION_TICKET_CREATED: (violationTicketNumber: string) => `Violation Ticket ${violationTicketNumber} created`,
   RESTORATIVE_JUSTICE_CREATED: (restorativeJusticeNumber: string) => `Restorative Justice ${restorativeJusticeNumber} created`,
   ORDER_ISSUED: "Order issued",
+  DRAFT_ORDER_ISSUED: "Draft Order issued",
   WARNING_LETTER_ISSUED: "Warning letter issued",
 } as const;
 

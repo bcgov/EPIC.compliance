@@ -17,6 +17,19 @@ from marshmallow import Schema, fields, post_dump
 
 from compliance_api.exceptions import BadRequestError
 from compliance_api.models.db import ma
+from compliance_api.utils.constant import INPUT_DATE_TIME_FORMAT
+
+
+def input_date_time_field(description: str, **kwargs) -> fields.DateTime:
+    """Return a DateTime field in INPUT_DATE_TIME_FORMAT, with the standard invalid-format message."""
+    return fields.DateTime(
+        format=INPUT_DATE_TIME_FORMAT,
+        error_messages={
+            "invalid": f"Not a valid datetime. Expected format: {INPUT_DATE_TIME_FORMAT}."
+        },
+        metadata={"description": description},
+        **kwargs,
+    )
 
 
 class BaseSchema(Schema):  # pylint: disable=too-many-ancestors, too-few-public-methods

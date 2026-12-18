@@ -16,8 +16,10 @@ from compliance_api.models.inspection import InspectionRequirement, InspectionRe
 from compliance_api.models.inspection.inspection_req_enforcement_map import InspectionReqEnforcementMap
 from compliance_api.models.inspection.inspection_req_source_detail import InspectionReqSourceDetail
 from compliance_api.models.inspection_record import InspectionRecord, IRStatusEnum
+from compliance_api.models.order import (
+    Order, OrderInspectionRequirementMap, OrderProgressEnum, OrderReplaceStatusEnum, OrderStatusEnum)
 from compliance_api.models.requirement_source import RequirementSourceEnum
-from compliance_api.services import InspectionService
+from compliance_api.services import CaseFileService, InspectionService
 from compliance_api.services.inspection_requirement import InspectionRequirementService
 from compliance_api.services.report.case_file_management import CaseFileManagementReportGenerator
 from compliance_api.services.report.project_compliance import ProjectComplianceReportGenerator
@@ -781,6 +783,64 @@ class TestEnforcementSummaryReferralToOrder:
         ):
             row = next(row for row in rows if row["enforcement_action"] == "Referral to Order")
             assert not row["enforcement_status"] and not row["enforcement_document_number"]
+
+    def _create_draft_order(self, inspection, requirement, issued):
+        """Create a Draft Order for the requirement, issued (OTBH) or still Drafting."""
+        order = Order(
+            inspection_id=inspection.id,
+            issuing_officer_id=inspection.primary_officer_id,
+            order_number=f"TEST_CF{requirement.id:04d}_OR001_DRAFT",
+            is_draft=True,
+            order_status=OrderStatusEnum.OTBH if issued else OrderStatusEnum.CREATED,
+            order_progress=OrderProgressEnum.ISSUED if issued else OrderProgressEnum.DRAFTING,
+            order_replace_status=OrderReplaceStatusEnum.ORIGINAL,
+        )
+        db.session.add(order)
+        db.session.flush()
+        db.session.add(OrderInspectionRequirementMap(order_id=order.id, inspection_requirement_id=requirement.id))
+        db.session.commit()
+        return order
+
+    @pytest.mark.parametrize("issued", [False, True])
+    def test_draft_order_is_not_an_order_on_the_record(self, created_inspection, issued):
+        """A Draft Order, issued or not, never gives the Order sentence; the referral wording stays."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+        self._create_draft_order(created_inspection, requirement, issued)
+
+        final = self._build_enforcement_summary(created_inspection)
+        assert self.REFERRAL_TEXT in final
+        assert "has been issued under" not in final
+        assert self._build_enforcement_summary(created_inspection, IRStatusEnum.PRELIMINARY) == ""
+        assert (
+            ServiceUtils.get_enforcement_action(requirement, IRStatusEnum.PRELIMINARY.value) == "To Be Determined"
+        )
+
+    @pytest.mark.parametrize("draft_order", [None, False, True])
+    def test_referral_to_order_never_blocks_closing(self, created_inspection, draft_order):
+        """No Draft Order, one in Drafting, or one issued: none blocks closing the inspection or case file."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+        if draft_order is not None:
+            self._create_draft_order(created_inspection, requirement, issued=draft_order)
+
+        pending = InspectionService.get_pending_items(created_inspection.id)
+        assert [item for item in pending if (item.get("requirement") or {}).get("id") == requirement.id] == []
+        open_orders = CaseFileService.get_open_enforcement_actions(created_inspection.case_file_id)["orders"]
+        assert open_orders == []
+
+    def test_grid_shows_draft_order_number_and_status(self, created_inspection):
+        """With a Draft Order, the requirement grid shows its number, status and progress."""
+        requirement = self._create_requirement(created_inspection.id, [self.REFERRAL], "7")
+        requirement.summary = "Referral to Order with a Draft Order"
+        db.session.commit()
+        self._create_draft_order(created_inspection, requirement, issued=True)
+
+        grid_rows, _ = InspectionRequirementService.get_all_inspection_requirements(
+            {"summary": requirement.summary}
+        )
+        grid_row = next(item for item in grid_rows if item["id"] == requirement.id)
+        assert grid_row["enforcement_number"] == f"TEST_CF{requirement.id:04d}_OR001_DRAFT"
+        assert grid_row["status"]["id"] == OrderStatusEnum.OTBH.name
+        assert grid_row["progress"]["id"] == OrderProgressEnum.ISSUED.name
 
     def test_ap_on_same_requirement_behaves_as_added_to_order(self, created_inspection):
         """AP added to Referral to Order appears only once its record exists, after the referral sentence."""

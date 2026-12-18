@@ -39,6 +39,7 @@ from compliance_api.models.charge_recommendation import \
 from compliance_api.models.charge_recommendation import ChargeRecommendationStatusEnum
 from compliance_api.models.compliance_finding import ComplianceFindingOption as ComplianceFindingOptionModel
 from compliance_api.models.db import db, session_scope
+from compliance_api.models.enforcement_action import ORDER_ENFORCEMENT_ACTION_IDS
 from compliance_api.models.inspection.inspection_req_detail_doc_image import \
     InspectionRequirementDetailDocImage as InspectionReqDetailDocImageModel
 from compliance_api.models.inspection.inspection_req_detail_image import \
@@ -810,8 +811,9 @@ def _build_inspection_requirements_query(args, enable_pagination=True):
             subqueries["requirement_order"],
             and_(
                 subqueries["requirement_order"].c.inspection_requirement_id == models["req"].id,
-                # Prevent cross-product by only joining Orderss if the enforcement action is an Order
-                models["enf_map"].enforcement_action_id == EnforcementActionOptionEnum.ORDER.value,
+                # Prevent cross-product by only joining Orders if the enforcement action is an Order
+                # or a Referral to Order (whose document is a Draft Order)
+                models["enf_map"].enforcement_action_id.in_(ORDER_ENFORCEMENT_ACTION_IDS),
             ),
         )
         .outerjoin(
@@ -1378,7 +1380,7 @@ def _apply_enforcement_status_sort(query, subq, sort_order):
     # Use case statement to get the correct status based on enforcement action type
     enforcement_status_expr = case(
         (
-            subq.c.enforcement_action_id == EnforcementActionOptionEnum.ORDER.value,
+            subq.c.enforcement_action_id.in_(ORDER_ENFORCEMENT_ACTION_IDS),
             cast(subq.c.order_status, String),
         ),
         (
@@ -1439,7 +1441,7 @@ def _get_enforcement_progress_by_type(result):
     enforcement_action_id = result.enforcement_action_id
 
     # Only Order and Warning Letter have progress fields
-    if enforcement_action_id == EnforcementActionOptionEnum.ORDER.value:
+    if enforcement_action_id in ORDER_ENFORCEMENT_ACTION_IDS:
         return result.order_progress
     if enforcement_action_id == EnforcementActionOptionEnum.WARNING_LETTER.value:
         return result.warning_letter_progress
@@ -1451,7 +1453,7 @@ def _apply_enforcement_number_sort(query, subq, sort_order):
     # Use case statement to get the correct enforcement number based on enforcement action type
     enforcement_number_expr = case(
         (
-            subq.c.enforcement_action_id == EnforcementActionOptionEnum.ORDER.value,
+            subq.c.enforcement_action_id.in_(ORDER_ENFORCEMENT_ACTION_IDS),
             subq.c.order_number,
         ),
         (
@@ -1738,16 +1740,24 @@ def _check_enforcement_action_existennce(
         return order_ids_to_reset, warning_letter_ids_to_reset
 
     # Configuration for each enforcement action type
+    order_config = {
+        "model": OrderModel,
+        "status_field": "order_progress",
+        "allowed_status": OrderProgressEnum.DRAFTING,
+        "map_field": "order_requirement_maps",
+        "map_model": OrderInspectionRequirementMapModel,
+        "update_method": OrderModel.update_order,
+        "approval_getter": OrderApprovalModel.get_approvals_by_order,
+        "error_message": "You cannot change enforcement action as order exists and is not in DRAFTING status.",
+    }
     enforcement_configs = {
-        EnforcementActionOptionEnum.ORDER.value: {
-            "model": OrderModel,
-            "status_field": "order_progress",
-            "allowed_status": OrderProgressEnum.DRAFTING,
-            "map_field": "order_requirement_maps",
-            "map_model": OrderInspectionRequirementMapModel,
-            "update_method": OrderModel.update_order,
-            "approval_getter": OrderApprovalModel.get_approvals_by_order,
-            "error_message": "You cannot change enforcement action as order exists and is not in DRAFTING status.",
+        EnforcementActionOptionEnum.ORDER.value: order_config,
+        # A Referral to Order's document is a Draft Order, kept in the orders table
+        EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value: {
+            **order_config,
+            "error_message": (
+                "You cannot change enforcement action as draft order exists and is not in DRAFTING status."
+            ),
         },
         EnforcementActionOptionEnum.WARNING_LETTER.value: {
             "model": WarningLetterModel,
@@ -1802,7 +1812,7 @@ def _check_enforcement_action_existennce(
             unlinked_action_ids = _validate_and_delete_enforcement_action(
                 enforcement_configs[action_id], requirement_id, inspection_id, session
             )
-            if action_id == EnforcementActionOptionEnum.ORDER.value:
+            if action_id in ORDER_ENFORCEMENT_ACTION_IDS:
                 order_ids_to_reset.extend(unlinked_action_ids)
             elif action_id == EnforcementActionOptionEnum.WARNING_LETTER.value:
                 warning_letter_ids_to_reset.extend(unlinked_action_ids)
@@ -2310,14 +2320,15 @@ def _check_orders_and_warning_letters(requirement):
     enforcement_action_ids = [
         action.enforcement_action_id for action in enforcement_actions
     ]
-    if EnforcementActionOptionEnum.ORDER.value in enforcement_action_ids:
+    if any(action_id in ORDER_ENFORCEMENT_ACTION_IDS for action_id in enforcement_action_ids):
         order_map = OrderInspectionRequirementMapModel.get_by_requirement_id(
             requirement.id
         )
         if order_map and (
             order_map.order.order_progress
             in [OrderProgressEnum.DEPUTY_REVIEW, OrderProgressEnum.APPROVED]
-            or order_map.order.order_status in [OrderStatusEnum.OPEN, OrderStatusEnum.CLOSED]
+            or order_map.order.order_status
+            in [OrderStatusEnum.OPEN, OrderStatusEnum.CLOSED, OrderStatusEnum.OTBH]
         ):
             raise UnprocessableEntityError("Active order found")
     if EnforcementActionOptionEnum.WARNING_LETTER.value in enforcement_action_ids:

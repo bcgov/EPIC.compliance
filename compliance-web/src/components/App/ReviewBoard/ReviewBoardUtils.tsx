@@ -9,7 +9,10 @@ import {
 import {
   APPROVAL_STATUS,
   IRProgressEnum,
+  ORDER_DOCUMENT_NAME,
+  OrderStatusEnum,
 } from "@/utils/constants";
+import { getOrderDocumentName } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 
 export enum ReviewBoardCardTypeEnum {
   DRAFTING = 1,
@@ -59,8 +62,11 @@ const formatOrderRecordsToReviewBoardItems = (
     inspection_types: record.inspection_types,
     primary_officer: record.primary_officer,
     card_type: {
-      name: "Order",
+      name: getOrderDocumentName(record.is_draft),
     },
+    order_status: record.order_status,
+    // Shown as the Holder Review "Due Date" while a Draft Order waits for the holder's response
+    expected_return_date: record.response_due_date,
     approval_status: record.approval_status,
     approved_by: undefined, // Not available in OrderReviewBoardItem
     review_date: record.approved_date,
@@ -159,6 +165,13 @@ const determineItemSection = (
   // APs only reach the board while Preparing Referral for AEO, so they stay in Drafting.
   if (item.card_type.name === "AP") {
     sectionIndex = ReviewBoardCardTypeEnum.DRAFTING;
+  } else if (
+    item.card_type.name === ORDER_DOCUMENT_NAME.DRAFT_ORDER &&
+    item.order_status?.id === OrderStatusEnum.OTBH
+  ) {
+    // An issued Draft Order waits for the holder's response. Checked before Pending
+    // Issuance, which it still matches (approved, with an issuance date)
+    sectionIndex = ReviewBoardCardTypeEnum.HOLDER_REVIEW;
   } else if (
     item.card_type.name !== "AP" &&
     item.approval_status?.id === APPROVAL_STATUS.APPROVED &&
