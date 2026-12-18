@@ -149,20 +149,25 @@ const RequirementDrawer: React.FC<RequirementDrawerProps> = ({
   const { data: inspectionAdministrativePenaltiesData } =
     useAdministrativePenaltiesData(inspectionData.id);
 
-  const deleteRequirementDescription = useMemo(
-    () =>
-      getRequirementDeleteWarning(requirement, [
+  const deleteRequirementDescription = useMemo(() => {
+    // Orders and Draft Orders (Referral to Order) in Drafting are deleted with their requirement
+    const draftingOrderReqIds = inspectionOrdersData
+      ?.filter(
+        (order) => order.order_progress?.id === OrderProgressEnum.DRAFTING
+      )
+      .map((order) =>
+        order.order_requirement_maps?.map(
+          (map) => map.inspection_requirement_id
+        )
+      );
+    return getRequirementDeleteWarning(requirement, [
         {
           enforcementActionType: EnforcementActionEnum.ORDER,
-          reqIds: inspectionOrdersData
-            ?.filter(
-              (order) => order.order_progress?.id === OrderProgressEnum.DRAFTING
-            )
-            .map((order) =>
-              order.order_requirement_maps?.map(
-                (map) => map.inspection_requirement_id
-              )
-            ),
+          reqIds: draftingOrderReqIds,
+        },
+        {
+          enforcementActionType: EnforcementActionEnum.REFERRAL_TO_ORDER,
+          reqIds: draftingOrderReqIds,
         },
         {
           enforcementActionType: EnforcementActionEnum.WARNING_LETTER,
@@ -191,8 +196,8 @@ const RequirementDrawer: React.FC<RequirementDrawerProps> = ({
               )
             ),
         },
-      ]),
-    [
+      ]);
+  }, [
       requirement,
       inspectionOrdersData,
       inspectionWarningLettersData,

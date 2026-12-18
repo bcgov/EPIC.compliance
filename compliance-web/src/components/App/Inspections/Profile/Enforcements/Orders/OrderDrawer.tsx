@@ -8,7 +8,7 @@ import { Inspection } from "@/models/Inspection";
 import { useMenuStore } from "@/store/menuStore";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Box, Button, Stack } from "@mui/material";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import * as yup from "yup";
 import {
@@ -160,7 +160,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     defaultValues,
   });
 
-  const { handleSubmit, reset } = methods;
+  const { handleSubmit, reset, getValues } = methods;
 
   const onSuccess = useCallback(
     (data: InspectionOrder) => {
@@ -207,21 +207,31 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     [enforcementOrder, inspection.id, requirementIds, updateInspectionOrder]
   );
 
-  // On an issued Draft Order the Response Due Date saves as soon as it is picked;
-  // the API saves only this field while the Draft Order is in OTBH
-  const onResponseDueDateAccept = useCallback(
-    (date: Dayjs | null) => {
-      updateInspectionOrder({
+  // On an issued Draft Order the Response Due Date saves as soon as it is picked from
+  // the calendar, or typed and the field left; the API saves only this field in OTBH
+  const savedResponseDueDate = useRef<string | null>(
+    enforcementOrder.response_due_date ?? null
+  );
+  const saveResponseDueDate = useCallback(() => {
+    const date = getValues("responseDueDate") as Dayjs | null | undefined;
+    if (date && !date.isValid()) return; // still being typed
+    const saved = savedResponseDueDate.current;
+    if (date ? saved && date.isSame(dayjs(saved)) : !saved) return; // unchanged
+    const responseDueDate = date ? date.toISOString() : null;
+    // Recorded before the request, so the blur that follows a calendar pick saves nothing more
+    savedResponseDueDate.current = responseDueDate;
+    updateInspectionOrder(
+      {
         inspectionOrderId: enforcementOrder.id || 0,
         inspectionOrder: {
           inspection_id: inspection.id,
           inspection_requirement_ids: requirementIds,
-          response_due_date: date?.isValid() ? date.toISOString() : null,
+          response_due_date: responseDueDate,
         },
-      });
-    },
-    [enforcementOrder.id, inspection.id, requirementIds, updateInspectionOrder]
-  );
+      },
+      { onError: () => (savedResponseDueDate.current = saved) }
+    );
+  }, [enforcementOrder.id, inspection.id, requirementIds, updateInspectionOrder, getValues]);
 
   const onDeleteSuccess = useCallback(() => {
     onSubmit(`${documentName} deleted successfully!`, true);
@@ -370,12 +380,14 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
               />
             </Stack>
             {isOtbh && (
-              <ControlledDateField
-                name="responseDueDate"
-                label="Response Due Date"
-                sx={{ width: "100%", mb: 2 }}
-                onAccept={onResponseDueDateAccept}
-              />
+              <Box onBlur={saveResponseDueDate}>
+                <ControlledDateField
+                  name="responseDueDate"
+                  label="Response Due Date"
+                  sx={{ width: "100%", mb: 2 }}
+                  onAccept={saveResponseDueDate}
+                />
+              </Box>
             )}
             <ControlledLexicalEditor
               label="NOW THEREFORE"

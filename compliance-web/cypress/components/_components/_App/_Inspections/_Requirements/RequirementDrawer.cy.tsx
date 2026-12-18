@@ -4,7 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InspectionRequirement } from "@/models/InspectionRequirement";
 import { useReportStore } from "@/components/App/Inspections/Profile/Reports/reportStore";
 import { Inspection } from "@/models/Inspection";
-import { InspectionStatusEnum } from "@/utils/constants";
+import {
+  EnforcementActionEnum,
+  hasLinkedEnforcementDeleteWarning,
+  InspectionStatusEnum,
+} from "@/utils/constants";
+import ModalProvider from "@/components/Shared/Modals/ModalProvider";
+import { useModal } from "@/store/modalStore";
 
 describe("RequirementDrawer Component", () => {
   const queryClient = new QueryClient();
@@ -76,6 +82,44 @@ describe("RequirementDrawer Component", () => {
     // Confirm deletion
     cy.contains("button", "Delete").click();
 
+  });
+
+  it("warns that deleting a Referral to Order requirement affects its Draft Order in Drafting", () => {
+    mockInspection.inspection_status = InspectionStatusEnum.OPEN;
+    useReportStore.setState({ inspectionReportsData: { date_issued: null } });
+    useModal.getState().setClose();
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    client.setQueryData(["inspection-orders", mockInspection.id], [
+      {
+        id: 50,
+        order_number: "EAGMOU_20240049_OR002_DRAFT",
+        is_draft: true,
+        order_progress: { id: "DRAFTING", name: "Drafting" },
+        order_requirement_maps: [{ id: 1, inspection_requirement_id: baseRequirement.id }],
+      },
+    ]);
+    client.setQueryData(["inspection-warning-letters", mockInspection.id], []);
+    client.setQueryData(["inspection-administrative-penalties", mockInspection.id], []);
+    cy.mount(
+      <QueryClientProvider client={client}>
+        <RequirementDrawer
+          inspectionData={mockInspection}
+          requirement={{
+            ...baseRequirement,
+            enforcement_action_data: [
+              { id: EnforcementActionEnum.REFERRAL_TO_ORDER, name: "Referral to Order" },
+            ],
+          }}
+          index={0}
+          onSubmit={cy.stub()}
+        />
+        <ModalProvider />
+      </QueryClientProvider>
+    );
+
+    cy.contains("button", "Delete").click();
+    cy.contains(hasLinkedEnforcementDeleteWarning).should("be.visible");
+    useModal.getState().setClose();
   });
 
 });
