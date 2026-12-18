@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AdministrativePenalty } from "@/models/AdministrativePenalty";
+import { InspectionOrder } from "@/models/InspectionOrder";
+import dateUtils from "@/utils/dateUtils";
 import { APJudicialReviewDecision } from "@/utils/constants";
 import EnforcementCard from "./EnforcementCard";
 
@@ -124,5 +126,81 @@ describe("EnforcementCard - Administrative Penalty", () => {
     render(baseAp);
     expect(labels()).not.toContain("JR Decision");
     expect(labels()).not.toContain("New Penalty Amount");
+  });
+});
+
+describe("EnforcementCard - Draft Order", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const baseOrder: InspectionOrder = {
+    id: 7,
+    order_number: "EAGMOU_20240049_OR002_DRAFT",
+    order_requirement_maps: [],
+    order_approvals: [],
+    is_draft: true,
+    order_progress: { id: "APPROVED", name: "Approved" },
+    order_status: { id: "CREATED", name: "Created" },
+  };
+
+  const render = (order: InspectionOrder) => {
+    act(() => {
+      root.render(<EnforcementCard order={order} requirementEnforcements={[]} />);
+    });
+  };
+
+  const pairs = () =>
+    Array.from(container.querySelectorAll(".MuiGrid-item")).map((item) => {
+      const [label, value] = Array.from(item.querySelectorAll(".MuiTypography-root"));
+      return [label?.textContent ?? "", value?.textContent ?? ""];
+    });
+  const valueOf = (label: string) => pairs().find(([l]) => l === label)?.[1];
+  const badge = () => container.querySelector(".MuiChip-label")?.textContent;
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("shows the progress badge and an empty Response Due Date before issuance", () => {
+    render(baseOrder);
+
+    expect(container.textContent).toContain("EAGMOU_20240049_OR002_DRAFT");
+    expect(badge()).toBe("Approved");
+    expect(valueOf("Response Due Date")).toBe("");
+  });
+
+  it("shows OTBH, the issue date and the Response Due Date once issued", () => {
+    render({
+      ...baseOrder,
+      order_progress: { id: "ISSUED", name: "Issued" },
+      order_status: { id: "OTBH", name: "OTBH" },
+      date_issued: "2026-12-01T12:00:00",
+      response_due_date: "2027-01-15T12:00:00",
+    });
+
+    expect(badge()).toBe("OTBH");
+    expect(valueOf("Date Issued")).toBe(dateUtils.formatDate("2026-12-01T12:00:00"));
+    expect(valueOf("Response Due Date")).toBe(dateUtils.formatDate("2027-01-15T12:00:00"));
+  });
+
+  it("keeps an issued Order Open, with no Response Due Date", () => {
+    render({
+      ...baseOrder,
+      is_draft: false,
+      order_number: "EAGMOU_20240049_OR001",
+      order_progress: { id: "ISSUED", name: "Issued" },
+      order_status: { id: "OPEN", name: "Open" },
+    });
+
+    expect(badge()).toBe("Open");
+    expect(valueOf("Response Due Date")).toBeUndefined();
   });
 });

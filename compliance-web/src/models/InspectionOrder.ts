@@ -24,6 +24,9 @@ export interface InspectionOrder {
   order_approvals?: OrderApproval[];
   is_active?: boolean;
   type?: string;
+  // A Draft Order is created from a Referral to Order requirement
+  is_draft?: boolean;
+  response_due_date?: string | null;
 }
 
 export interface OrderStatus {
@@ -55,4 +58,6 @@ export interface InspectionOrderAPIData {
   now_therefore?: string;
   inspection_requirement_ids: number[];
   order_number?: string;
+  is_draft?: boolean;
+  response_due_date?: string | null;
 }

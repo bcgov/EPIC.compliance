@@ -30,6 +30,7 @@ import {
   OrderProgressEnum,
   OrderStatusEnum,
 } from "@/utils/constants";
+import { getOrderDocumentName } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import OrderApprovalButtons from "@/components/App/Inspections/Profile/Enforcements/Orders/OrderApprovalButtons";
 import EnforcementStatusFlag from "@/components/App/Inspections/Profile/Enforcements/EnforcementStatusFlag";
 import { RestartAltRounded } from "@mui/icons-material";
@@ -64,6 +65,7 @@ const enforcementSchema = yup.object().shape({
     .required("Issuing Officer is required"),
   section: yup.object<EnforcementSection>().required("Section is required"),
   intendedIssuanceDate: yup.mixed<Dayjs>().nullable().typeError("Invalid date"),
+  responseDueDate: yup.mixed<Dayjs>().nullable().typeError("Invalid date"),
 });
 
 type EnforcementFormType = yup.InferType<typeof enforcementSchema>;
@@ -74,6 +76,7 @@ const initFormData = {
   issuingOfficer: {} as StaffUser,
   section: {} as EnforcementSection,
   intendedIssuanceDate: undefined,
+  responseDueDate: undefined,
 };
 
 const OrderDrawer: React.FC<OrderDrawerProps> = ({
@@ -93,9 +96,24 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     [enforcementOrder.order_progress]
   );
 
+  // An issued Draft Order (OTBH) is read-only too, except for its Response Due Date
   const CLOSED_ORDER_STATUSES: OrderStatusEnum[] = useMemo(
-    () => [OrderStatusEnum.OPEN, OrderStatusEnum.CLOSED, OrderStatusEnum.RESCINDED],
+    () => [
+      OrderStatusEnum.OPEN,
+      OrderStatusEnum.CLOSED,
+      OrderStatusEnum.RESCINDED,
+      OrderStatusEnum.OTBH,
+    ],
     []
+  );
+  const isOtbh = enforcementOrder.order_status?.id === OrderStatusEnum.OTBH;
+  const documentName = getOrderDocumentName(enforcementOrder.is_draft);
+  const requirementIds = useMemo(
+    () =>
+      enforcementOrder.order_requirement_maps?.map(
+        (map) => map.inspection_requirement_id
+      ) || [],
+    [enforcementOrder.order_requirement_maps]
   );
 
   const isOrderClosed = useMemo(() => {
@@ -116,8 +134,15 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
       },
       issuingOfficer: data.issuing_officer as StaffUser,
       section: data.section as EnforcementSection,
-      intendedIssuanceDate: data.intended_issuance_date
-        ? dayjs(data.intended_issuance_date)
+      // Once a Draft Order is issued, the Issuance Date shows the actual issue date
+      intendedIssuanceDate:
+        data.order_status?.id === OrderStatusEnum.OTBH && data.date_issued
+          ? dayjs(data.date_issued)
+          : data.intended_issuance_date
+            ? dayjs(data.intended_issuance_date)
+            : undefined,
+      responseDueDate: data.response_due_date
+        ? dayjs(data.response_due_date)
         : undefined,
     };
   }, []);
@@ -164,10 +189,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
       if (enforcementOrder) {
         const orderData: InspectionOrderAPIData = {
           inspection_id: inspection.id,
-          inspection_requirement_ids:
-            enforcementOrder.order_requirement_maps?.map(
-              (map) => map.inspection_requirement_id
-            ) || [],
+          inspection_requirement_ids: requirementIds,
           where_as: formData.whereAs?.html || undefined,
           now_therefore: formData.nowTherefore?.html || undefined,
           issuing_officer_id: (formData.issuingOfficer as StaffUser).id,
@@ -182,13 +204,29 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
         });
       }
     },
-    [enforcementOrder, inspection.id, updateInspectionOrder]
+    [enforcementOrder, inspection.id, requirementIds, updateInspectionOrder]
+  );
+
+  // On an issued Draft Order the Response Due Date saves as soon as it is picked;
+  // the API saves only this field while the Draft Order is in OTBH
+  const onResponseDueDateAccept = useCallback(
+    (date: Dayjs | null) => {
+      updateInspectionOrder({
+        inspectionOrderId: enforcementOrder.id || 0,
+        inspectionOrder: {
+          inspection_id: inspection.id,
+          inspection_requirement_ids: requirementIds,
+          response_due_date: date?.isValid() ? date.toISOString() : null,
+        },
+      });
+    },
+    [enforcementOrder.id, inspection.id, requirementIds, updateInspectionOrder]
   );
 
   const onDeleteSuccess = useCallback(() => {
-    onSubmit("Order deleted successfully!", true);
+    onSubmit(`${documentName} deleted successfully!`, true);
     reset();
-  }, [onSubmit, reset]);
+  }, [onSubmit, reset, documentName]);
 
   const { mutate: deleteInspectionOrder } =
     useDeleteInspectionOrder(onDeleteSuccess);
@@ -225,7 +263,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     <FormProvider {...methods}>
       <form onSubmit={handleSubmit(onSubmitHandler)}>
         <DrawerTitleBar
-          title={enforcementOrder.order_number || "Edit Order"}
+          title={enforcementOrder.order_number || `Edit ${documentName}`}
           isFormDirtyCheck
           statusFlag={
             <EnforcementStatusFlag
@@ -331,6 +369,14 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
                 disabled={isOrderClosed}
               />
             </Stack>
+            {isOtbh && (
+              <ControlledDateField
+                name="responseDueDate"
+                label="Response Due Date"
+                sx={{ width: "100%", mb: 2 }}
+                onAccept={onResponseDueDateAccept}
+              />
+            )}
             <ControlledLexicalEditor
               label="NOW THEREFORE"
               name="nowTherefore"
@@ -343,8 +389,8 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
         <DrawerActionBarBottom
           isShowActionBar={!!enforcementOrder && !isOrderClosed}
           onDeleteAction={onDeleteOrder}
-          onDeleteTitle="Delete Order"
-          onDeleteDescription={`You are about to delete Order ${enforcementOrder.order_number}. Are you sure?`}
+          onDeleteTitle={`Delete ${documentName}`}
+          onDeleteDescription={`You are about to delete ${documentName} ${enforcementOrder.order_number}. Are you sure?`}
           isLoading={isUpdateInspectionOrderPending}
         />
       </form>

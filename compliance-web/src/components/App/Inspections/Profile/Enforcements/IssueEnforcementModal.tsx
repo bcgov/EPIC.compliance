@@ -12,7 +12,10 @@ import { InspectionOrder } from "@/models/InspectionOrder";
 import { useIssueOrder } from "@/hooks/useInspectionOrders";
 import { InspectionWarningLetter } from "@/models/InspectionWarningLetter";
 import { useIssueWarningLetter } from "@/hooks/useInspectionWarningLetters";
-import { ENFORCEMENT_MESSAGES } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
+import {
+  ENFORCEMENT_MESSAGES,
+  getOrderDocumentName,
+} from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 
 type IssueEnforcementModalProps = {
   onSubmit: (message: string) => void;
@@ -22,12 +25,15 @@ type IssueEnforcementModalProps = {
 
 const issueEnforcementSchema = yup.object().shape({
   issueDate: yup.mixed<Dayjs>().required("Issuance date is required"),
+  // Draft Order only: optional, and can be entered or changed later
+  responseDueDate: yup.mixed<Dayjs>().nullable(),
 });
 
 type IssueEnforcementFormType = yup.InferType<typeof issueEnforcementSchema>;
 
 const initFormData = {
   issueDate: undefined as unknown as Dayjs,
+  responseDueDate: null,
 };
 
 const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
@@ -35,12 +41,18 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
   inspectionOrder,
   warningLetter,
 }) => {
+  const isDraftOrder = !!inspectionOrder?.is_draft;
+  const documentName = inspectionOrder
+    ? getOrderDocumentName(isDraftOrder)
+    : "Warning Letter";
+
   const defaultValues = useMemo<IssueEnforcementFormType>(() => {
     if ((inspectionOrder || warningLetter)?.intended_issuance_date) {
       return {
         issueDate: dayjs(
           (inspectionOrder || warningLetter)?.intended_issuance_date
         ),
+        responseDueDate: null,
       };
     }
     return initFormData;
@@ -60,7 +72,11 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
 
   const onSuccess = () => {
     if (inspectionOrder) {
-      onSubmit(ENFORCEMENT_MESSAGES.ORDER_ISSUED);
+      onSubmit(
+        isDraftOrder
+          ? ENFORCEMENT_MESSAGES.DRAFT_ORDER_ISSUED
+          : ENFORCEMENT_MESSAGES.ORDER_ISSUED
+      );
     } else {
       onSubmit(ENFORCEMENT_MESSAGES.WARNING_LETTER_ISSUED);
     }
@@ -77,6 +93,9 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
         inspectionOrderId: inspectionOrder?.id ?? 0,
         issuePayload: {
           date_issued: dateUtils.dateToISO(data.issueDate),
+          ...(isDraftOrder && data.responseDueDate?.isValid()
+            ? { response_due_date: dateUtils.dateToISO(data.responseDueDate) }
+            : {}),
         },
       });
     } else {
@@ -92,17 +111,25 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
   return (
     <FormProvider {...methods}>
       <form onSubmit={handleSubmit(onSubmitHandler)}>
-        <ModalTitleBar title={"Issue Order?"} />
+        <ModalTitleBar title={`Issue ${documentName}?`} />
         <DialogContent dividers>
           <Typography variant="body1" mb={2}>
-            You are about to issue {inspectionOrder ? "Order" : "Warning Letter"}:{" "}
+            You are about to issue {documentName}:{" "}
             <b>{inspectionOrder?.order_number || warningLetter?.warning_letter_number}</b>
           </Typography>
           <Typography variant="body2" mb={1.5}>
-            If actual issue date is different from the intended issuance date,
-            please update it below.
+            {isDraftOrder
+              ? "If the actual issue date is different from the issuance date, please update it below."
+              : "If actual issue date is different from the intended issuance date, please update it below."}
           </Typography>
           <ControlledDateField name="issueDate" label="Actual Issue Date" />
+          {isDraftOrder && (
+            <ControlledDateField
+              name="responseDueDate"
+              label="Response Due Date"
+              sx={{ mt: 2 }}
+            />
+          )}
         </DialogContent>
         <ModalActions
           primaryActionButtonText={"Issue"}

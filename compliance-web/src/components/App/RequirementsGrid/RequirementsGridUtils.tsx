@@ -283,6 +283,10 @@ const enforcementStatusOptions = [
     text: "Rescinded",
   },
   {
+    value: OrderStatusEnum.OTBH,
+    text: "OTBH",
+  },
+  {
     value: OrderProgressEnum.DEPUTY_REVIEW,
     text: "Deputy Review",
   },

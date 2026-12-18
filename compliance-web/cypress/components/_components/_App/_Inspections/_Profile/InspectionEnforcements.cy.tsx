@@ -391,8 +391,48 @@ describe("InspectionEnforcements", () => {
 
       cy.contains("You have selected Referral to Order as an enforcement action").should("be.visible");
       cy.contains("You have selected AP Recommendation as an enforcement action").should("be.visible");
-      // Only the second action has a create form
-      cy.get('button:contains("Proceed")').should("have.length", 1);
+      // Referral to Order proceeds to a Draft Order; the second action has its own create form
+      cy.get('button:contains("Proceed")').should("have.length", 2);
+    });
+
+    it("hides the Referral to Order box once a Draft Order covers the requirement", () => {
+      queryClient.setQueryData(["inspection-requirements", mockInspection.id], [
+        {
+          ...mockRequirements[0],
+          enforcement_action_data: [
+            { id: EnforcementActionEnum.REFERRAL_TO_ORDER, name: "Referral to Order" },
+          ],
+        },
+      ]);
+      queryClient.setQueryData(["inspection-orders", mockInspection.id], [
+        {
+          id: 50,
+          inspection_id: mockInspection.id,
+          order_number: "EAGMOU_20240049_OR002_DRAFT",
+          is_draft: true,
+          order_progress: { id: "DRAFTING", name: "Drafting" },
+          order_status: { id: "CREATED", name: "Created" },
+          order_requirement_maps: [
+            {
+              id: 1,
+              inspection_requirement_id: mockRequirements[0].id,
+              inspection_requirement: {
+                id: mockRequirements[0].id,
+                summary: mockRequirements[0].summary,
+                requirement_source_details: [],
+              },
+            },
+          ],
+          order_approvals: [],
+        },
+      ]);
+      queryClient.setQueryData(["inspection-warning-letters", mockInspection.id], []);
+      queryClient.setQueryData(["inspection-administrative-penalties", mockInspection.id], []);
+
+      mountComponent();
+
+      cy.contains("EAGMOU_20240049_OR002_DRAFT").should("be.visible");
+      cy.contains("You have selected Referral to Order as an enforcement action").should("not.exist");
     });
 
     it("handles requirements without enforcement actions", () => {

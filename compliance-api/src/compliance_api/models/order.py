@@ -15,6 +15,9 @@ from .inspection import Inspection as InspectionModel
 from .utils import with_session
 
 
+DRAFT_ORDER_SUFFIX = "_DRAFT"
+
+
 class OrderStatusEnum(enum.Enum):
     """Order status enum."""
 
@@ -22,6 +25,7 @@ class OrderStatusEnum(enum.Enum):
     OPEN = "Open"  # When the order is issued
     CLOSED = "Closed"  # When the order is closed
     RESCINDED = "Rescinded"  # When the order is rescinded
+    OTBH = "OTBH"  # When a Draft Order is issued: Opportunity To Be Heard
 
 
 class OrderProgressEnum(enum.Enum):
@@ -158,6 +162,18 @@ class Order(BaseModelVersioned):
     section_id = Column(Integer, ForeignKey("sections.id"), nullable=True)
     date_issued = Column(DateTime(timezone=True), nullable=True)
     intended_issuance_date = Column(DateTime(timezone=True), nullable=True)
+    is_draft = Column(
+        Boolean,
+        default=False,
+        server_default="f",
+        nullable=False,
+        comment="True for a Draft Order created from a Referral to Order",
+    )
+    response_due_date = Column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="The date the holder response to a Draft Order is due",
+    )
     inspection_id = Column(Integer, ForeignKey("inspections.id"), nullable=True)
     issuing_officer_id = Column(Integer, ForeignKey("staff_users.id"), nullable=False)
     issuing_officer = relationship(
@@ -265,6 +281,8 @@ class Order(BaseModelVersioned):
             )
             .all()
         )
+        # A Draft Order (OR002_DRAFT) reserves its number in the same sequence as Orders
+        rows = [(row[0].removesuffix(DRAFT_ORDER_SUFFIX),) for row in rows]
         return get_sorted_numbers_from_generated_code(rows, "OR")
 
     @classmethod
@@ -274,11 +292,15 @@ class Order(BaseModelVersioned):
 
     @classmethod
     def get_orders_by_case_files(cls, case_file_ids: list[int]):
-        """Get orders by case file ids."""
+        """Get orders by case file ids. Draft Orders are not Orders and are left out."""
         return (
             cls.query.join(InspectionModel, InspectionModel.id == cls.inspection_id)
             .join(CaseFileModel, CaseFileModel.id == InspectionModel.case_file_id)
-            .filter(CaseFileModel.id.in_(case_file_ids), cls.is_deleted.is_(False))
+            .filter(
+                CaseFileModel.id.in_(case_file_ids),
+                cls.is_deleted.is_(False),
+                cls.is_draft.is_(False),
+            )
             .all()
         )
 

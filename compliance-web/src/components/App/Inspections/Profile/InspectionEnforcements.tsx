@@ -1,7 +1,7 @@
 import { useInspectionRequirementsData } from "@/hooks/useInspectionRequirements";
 import { Inspection } from "@/models/Inspection";
 import { Box, Typography } from "@mui/material";
-import React, { useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import RequirementLoading from "@/components/App/Inspections/Profile/Requirements/RequirementLoading";
 import MenuActionDropdown from "@/components/Shared/MenuActionDropdown";
 import EnforcementNotificationCard from "@/components/App/Inspections/Profile/Enforcements/EnforcementNotificationCard";
@@ -193,44 +193,50 @@ const InspectionEnforcements: React.FC<InspectionEnforcementsProps> = ({
       setRequirementEnforcements(filteredRequirements);
     }
   }, [inspectionRequirementsData]);
-  // All requirements marked for Referral to Order. No record can be created yet, so none are excluded
-  const nonProceededReferralToOrderRequirements = useMemo(
+  // Requirements already covered by an Order or a Draft Order
+  const orderRequirementIds = useMemo(
     () =>
-      prepNonProceededRequirements({
-        requirements: requirementEnforcements ?? [],
-        reqIds: [],
-        enforcementActionType: EnforcementActionEnum.REFERRAL_TO_ORDER,
-      }),
-    [requirementEnforcements]
+      inspectionOrdersData?.map((order) =>
+        order.order_requirement_maps?.map((map) => map.inspection_requirement_id)
+      ),
+    [inspectionOrdersData]
   );
+
+  // All requirements marked for Referral to Order for which no Draft Order created yet
+  const nonProceededReferralToOrderRequirements = useMemo(() => {
+    if (!requirementEnforcements) return [];
+    return prepNonProceededRequirements({
+      requirements: requirementEnforcements,
+      reqIds: orderRequirementIds,
+      enforcementActionType: EnforcementActionEnum.REFERRAL_TO_ORDER,
+    });
+  }, [requirementEnforcements, orderRequirementIds]);
 
   // All requirements marked for Order for which no orders created yet
   const nonProceededOrderRequirements = useMemo(() => {
     if (!requirementEnforcements) return [];
-    const orderReqIds = inspectionOrdersData?.map((order) =>
-      order.order_requirement_maps?.map((map) => map.inspection_requirement_id)
-    );
     return prepNonProceededRequirements({
       requirements: requirementEnforcements,
-      reqIds: orderReqIds,
+      reqIds: orderRequirementIds,
       enforcementActionType: EnforcementActionEnum.ORDER,
     });
-  }, [requirementEnforcements, inspectionOrdersData]);
+  }, [requirementEnforcements, orderRequirementIds]);
 
-  // All requirements marked for Order for which orders created or not
-  const allRequirementsForOrder = useMemo(() => {
-    if (!requirementEnforcements) return [];
-    return requirementEnforcements
-      .filter((requirement) =>
-        requirement.enforcement_action_data?.some(
-          (enforcement) => enforcement.id === EnforcementActionEnum.ORDER
+  // All requirements marked for the given action (Order or Referral to Order), with or without a document
+  const requirementsForAction = useCallback(
+    (actionType: EnforcementActionEnum) =>
+      (requirementEnforcements ?? [])
+        .filter((requirement) =>
+          requirement.enforcement_action_data?.some(
+            (enforcement) => enforcement.id === actionType
+          )
         )
-      )
-      .map((requirement) => ({
-        ...requirement,
-        enforcement_action_data: requirement.enforcement_action_data || [],
-      }));
-  }, [requirementEnforcements]);
+        .map((requirement) => ({
+          ...requirement,
+          enforcement_action_data: requirement.enforcement_action_data || [],
+        })),
+    [requirementEnforcements]
+  );
 
   // All requirements marked for Warning Letter for which no warning letters created yet
   const nonProceededWarningLetterRequirements = useMemo(() => {
@@ -379,13 +385,20 @@ const InspectionEnforcements: React.FC<InspectionEnforcementsProps> = ({
     let content;
     switch (modelType) {
       case EnforcementActionEnum.ORDER:
+      case EnforcementActionEnum.REFERRAL_TO_ORDER:
+        // A Referral to Order is proceeded as a Draft Order, through the Order create step
         content = (
           <OrderCreateModal
             inspectionData={inspectionData}
-            requirementsList={allRequirementsForOrder}
+            requirementsList={requirementsForAction(modelType)}
             requirement={requirement}
             enforcementAction={modelType}
-            nonProceededRequirements={nonProceededOrderRequirements}
+            isDraft={modelType === EnforcementActionEnum.REFERRAL_TO_ORDER}
+            nonProceededRequirements={
+              modelType === EnforcementActionEnum.REFERRAL_TO_ORDER
+                ? nonProceededReferralToOrderRequirements
+                : nonProceededOrderRequirements
+            }
             onSubmit={(data) => {
               openEnforcementOrderDrawer(data);
               setModalClose();

@@ -74,3 +74,30 @@ Pursuant to Section {{order_details.section}} of the Act, I order that the {{pro
  and 3 above to the satisfaction of, and unless otherwise authorized by, EA C&amp;E.
  </span></li>
 </ol>"""
+
+# Draft Order (COMP-974): the Order text plus the Grounds for Issuance section
+DRAFT_GROUNDS_FOR_ISSUANCE = """
+<p class="editor-paragraph" style="text-align: left;"><br></p>
+<p class="editor-paragraph" dir="ltr" style="text-align: left;"><b><strong class="editor-text-bold"
+            style="white-space: pre-wrap;">GROUNDS FOR ISSUANCE</strong></b></p>
+<p class="editor-paragraph" style="text-align: left;"><br></p>
+<p class="editor-paragraph" dir="ltr" style="text-align: left;"><span style="white-space: pre-wrap;">
+This Order is being issued under Section {{order_details.section}} of the </span><i>
+<em class="editor-text-italic" style="white-space: pre-wrap;">Environmental Assessment Act</em></i>
+<span style="white-space: pre-wrap;">, SBC {{order_details.act}}, C. {{order_details.chapter}} (EAA).
+ I am satisfied on reasonable grounds that {{project_details.proponent}} did not comply with the EAA
+ as follows:</span></p>
+<p class="editor-paragraph" style="text-align: left;"><br></p>
+<p class="editor-paragraph" dir="ltr" style="text-align: left;"><span style="white-space: pre-wrap;">
+(SUMMARY OF FACTS ESTABLISHING GROUNDS FOR ISSUANCE OF ORDER)</span></p>
+"""
+DRAFT_WHERE_AS = WHERE_AS + DRAFT_GROUNDS_FOR_ISSUANCE
+DRAFT_NOW_THEREFORE = NOW_THEREFORE
+
+# (cache name, template) for WHERE AS and NOW THEREFORE. The renderer caches compiled
+# templates by name, so each template needs its own name.
+ORDER_TEMPLATES = (("WHERE_AS", WHERE_AS), ("NOW_THEREFORE", NOW_THEREFORE))
+DRAFT_ORDER_TEMPLATES = (
+    ("DRAFT_WHERE_AS", DRAFT_WHERE_AS),
+    ("DRAFT_NOW_THEREFORE", DRAFT_NOW_THEREFORE),
+)

@@ -131,7 +131,15 @@ export enum OrderStatusEnum {
   OPEN = "OPEN",
   CLOSED = "CLOSED",
   RESCINDED = "RESCINDED",
+  // An issued Draft Order: Opportunity To Be Heard
+  OTBH = "OTBH",
 }
+
+// The document an order row holds: an Order, or a Draft Order created from a Referral to Order
+export const ORDER_DOCUMENT_NAME = {
+  ORDER: "Order",
+  DRAFT_ORDER: "Draft Order",
+} as const;
 
 export enum OrderProgressEnum {
   DRAFTING = "DRAFTING",

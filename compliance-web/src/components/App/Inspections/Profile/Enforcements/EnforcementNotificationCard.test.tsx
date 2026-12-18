@@ -10,6 +10,8 @@ describe("EnforcementNotificationCard", () => {
   let container: HTMLDivElement;
   let root: Root;
 
+  const openEnforcementModal = vi.fn();
+
   const render = (id: EnforcementActionEnum, name: string) =>
     act(() => {
       root.render(
@@ -20,7 +22,7 @@ describe("EnforcementNotificationCard", () => {
               enforcement_action_data: [{ id, name }],
             } as unknown as InspectionRequirement
           }
-          openEnforcementModal={vi.fn()}
+          openEnforcementModal={openEnforcementModal}
         />
       );
     });
@@ -37,13 +39,20 @@ describe("EnforcementNotificationCard", () => {
     container.remove();
   });
 
-  it("shows Referral to Order without a Proceed button and can be dismissed", () => {
+  it("shows Referral to Order with a Proceed button that opens the Draft Order create step", () => {
     render(EnforcementActionEnum.REFERRAL_TO_ORDER, "Referral to Order");
 
     expect(container.textContent).toContain(
       "You have selected Referral to Order as an enforcement action for Dust control. Please proceed to create it."
     );
-    expect(container.textContent).not.toContain("Proceed");
+    const proceed = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Proceed"
+    );
+    act(() => proceed!.click());
+    expect(openEnforcementModal).toHaveBeenCalledWith(
+      EnforcementActionEnum.REFERRAL_TO_ORDER,
+      expect.objectContaining({ summary: "Dust control" })
+    );
 
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="close"]')!.click());
     expect(container.textContent).toBe("");

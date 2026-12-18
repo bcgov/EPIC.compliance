@@ -6,6 +6,7 @@ for the on-screen preview. Keep the two in step when either changes.
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
@@ -24,10 +25,35 @@ SIGNATURE_GAP = Pt(81)  # .signature { padding-top: 5em } plus its first paragra
 FOOTER_DISTANCE = Inches(0.33)
 FOOTER_RIGHT_INSET = Inches(0.33)
 FOOTER_FONT_SIZE = Pt(11)
+# Word's own text watermark: a VML WordArt shape in the header, so it repeats on every page
+WATERMARK_XML = (
+    '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    ' xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+    "<w:pict>"
+    '<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800"'
+    ' path="m@7,l@8,m@5,21600l@6,21600e">'
+    '<v:path textpathok="t" o:connecttype="custom"/>'
+    '<v:textpath on="t" fitshape="t"/>'
+    '<o:lock v:ext="edit" text="t" shapetype="t"/>'
+    "</v:shapetype>"
+    '<v:shape id="PowerPlusWaterMarkObject" type="#_x0000_t136" o:allowincell="f"'
+    ' fillcolor="silver" stroked="f" style="position:absolute;margin-left:0;margin-top:0;'
+    "width:468pt;height:117pt;rotation:315;z-index:-251657216;"
+    "mso-position-horizontal:center;mso-position-horizontal-relative:margin;"
+    'mso-position-vertical:center;mso-position-vertical-relative:margin">'
+    '<v:fill opacity=".5"/>'
+    '<v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="{text}" on="t" fitshape="t"/>'
+    "</v:shape>"
+    "</w:pict>"
+    "</w:r>"
+)
 
 
-def generate_order_docx(order_data):
-    """Generate an Order DOCX from the same data the order template is rendered with."""
+def generate_order_docx(order_data, watermark=None):
+    """Generate an Order DOCX from the same data the order template is rendered with.
+
+    watermark: text laid diagonally across every page, e.g. "DRAFT" for a Draft Order.
+    """
     order_details = order_data.get("order_details") or {}
     officer_details = order_data.get("officer_details") or {}
     department_details = order_data.get("department_details") or {}
@@ -81,6 +107,8 @@ def generate_order_docx(order_data):
     section.footer_distance = FOOTER_DISTANCE
     doc.styles["Footer"].font.size = FOOTER_FONT_SIZE
     _add_page_number_footer(section)
+    if watermark:
+        _add_watermark(section, watermark)
     return doc
 
 
@@ -99,3 +127,10 @@ def _add_page_number_footer(section):
     run = para.add_run()
     run.font.size = FOOTER_FONT_SIZE
     _add_page_number(run)
+
+
+def _add_watermark(section, text):
+    """Add a diagonal text watermark to every page of the section."""
+    section.header.paragraphs[0]._p.append(  # pylint: disable=protected-access
+        parse_xml(WATERMARK_XML.format(text=text))
+    )

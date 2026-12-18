@@ -13,6 +13,7 @@ from compliance_api.models import InspectionRequirementImage as InspectionRequir
 from compliance_api.models.case_file import CaseFile as CaseFileModel
 from compliance_api.models.case_file import CaseFileOfficer as CaseFileOfficerModel
 from compliance_api.models.compliance_finding import ComplianceFindingOptionEnum
+from compliance_api.models.enforcement_action import ORDER_ENFORCEMENT_ACTION_IDS
 from compliance_api.models.enforcement_action import EnforcementActionOption as EnforcementActionOptionModel
 from compliance_api.models.enforcement_action import EnforcementActionOptionEnum
 from compliance_api.models.inspection import InspectionReqSourceDetail as InspectionReqSourceDetailModel
@@ -700,7 +701,7 @@ class ServiceUtils:  # pylint: disable=too-many-public-methods
         current_app.logger.info(f"Getting enforcement status for enforcement action ID: {enforcement_action_id}")
 
         # Map enforcement action ID to the corresponding status field
-        if enforcement_action_id == EnforcementActionOptionEnum.ORDER.value:
+        if enforcement_action_id in ORDER_ENFORCEMENT_ACTION_IDS:
             return result.order_status
         if enforcement_action_id == EnforcementActionOptionEnum.WARNING_LETTER.value:
             return result.warning_letter_status
@@ -746,6 +747,7 @@ class ServiceUtils:  # pylint: disable=too-many-public-methods
         # Map enforcement action ID to the corresponding number field attribute
         enforcement_number_map = {
             EnforcementActionOptionEnum.ORDER.value: "order_number",
+            EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value: "order_number",
             EnforcementActionOptionEnum.WARNING_LETTER.value: "warning_letter_number",
             EnforcementActionOptionEnum.VIOLATION_TICKET.value: "violation_ticket_number",
             EnforcementActionOptionEnum.ADMINISTRATIVE_PENALTY_RECOMMENDATION.value: "admin_penalty_number",

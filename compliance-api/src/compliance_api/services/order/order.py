@@ -12,6 +12,7 @@ from compliance_api.models.department_detail import DepartmentDetail as Departme
 from compliance_api.models.enforcement_action import EnforcementActionOptionEnum
 from compliance_api.models.inspection import InspectionRequirement as InspectionRequirementModel
 from compliance_api.models.inspection.inspection_enum import InspectionStatusEnum
+from compliance_api.models.order import DRAFT_ORDER_SUFFIX
 from compliance_api.models.order import Order as OrderModel
 from compliance_api.models.order import OrderInspectionRequirementMap as OrderInspectionRequirementMapModel
 from compliance_api.models.order import OrderProgressEnum, OrderReplaceStatusEnum, OrderStatusEnum
@@ -25,8 +26,8 @@ from compliance_api.utils.datetime import convert_to_full_month_format
 from compliance_api.utils.pdf_style_converter import convert_inline_styles_for_pdf
 from compliance_api.utils.template_renderer import render_template_with_data
 
-from .order_constant import DEFAULT_ACT, DEFAULT_CHAPTER, DEFAULT_SECTION
-from .order_template_constant import NOW_THEREFORE, WHERE_AS
+from .order_constant import DEFAULT_ACT, DEFAULT_CHAPTER, DEFAULT_SECTION, DRAFT_ORDER_WATERMARK
+from .order_template_constant import DRAFT_ORDER_TEMPLATES, ORDER_TEMPLATES
 
 
 class OrderService:
@@ -68,9 +69,17 @@ class OrderService:
         ServiceUtils.access_check_update_for_inspection(inspection)
         ServiceUtils.inspection_status_check(inspection)
         ServiceUtils.officer_check(order_data.get("issuing_officer_id"), inspection)
+        is_draft = order_data.get("is_draft", False)
+        manual_order_number = order_data.get("order_number")
+        if is_draft and manual_order_number:
+            raise UnprocessableEntityError(
+                "A Draft Order number is always generated and cannot be entered"
+            )
+        if manual_order_number:
+            _check_order_number_available(manual_order_number)
         requirement_ids = order_data.get("inspection_requirement_ids", [])
         ServiceUtils.check_requirement_for_enforcement_action(
-            requirement_ids, EnforcementActionOptionEnum.ORDER.value
+            requirement_ids, _enforcement_action_id(is_draft)
         )
         order_obj = _create_order_obj(inspection, order_data)
         with session_scope() as session:
@@ -112,16 +121,21 @@ class OrderService:
     @classmethod
     def update_order(cls, order_id: int, update_data: dict) -> OrderModel:
         """Update an existing order."""
-        ServiceUtils.order_exist_check(order_id)
+        order = ServiceUtils.order_exist_check(order_id)
         inspection = ServiceUtils.inspection_exist_check(
             inspection_id=update_data.get("inspection_id")
         )
         ServiceUtils.access_check_update_for_inspection(inspection)
         ServiceUtils.inspection_status_check(inspection)
+        if order.order_status == OrderStatusEnum.OTBH:
+            # An issued Draft Order is read-only except for its Response Due Date
+            return OrderModel.update_order(
+                order_id, {"response_due_date": update_data.get("response_due_date")}
+            )
         ServiceUtils.officer_check(update_data.get("issuing_officer_id"), inspection)
         requirement_ids = update_data.get("inspection_requirement_ids", [])
         ServiceUtils.check_requirement_for_enforcement_action(
-            requirement_ids, EnforcementActionOptionEnum.ORDER.value
+            requirement_ids, _enforcement_action_id(order.is_draft)
         )
         with session_scope() as session:
             updated_order = OrderModel.update_order(order_id, update_data, session)
@@ -238,6 +252,10 @@ class OrderService:
                 "order_progress": OrderProgressEnum.ISSUED,
                 "date_issued": issue.get("date_issued"),
             }
+            if order.is_draft:
+                # An issued Draft Order waits for the holder's response (Opportunity To Be Heard)
+                update_data["order_status"] = OrderStatusEnum.OTBH
+                update_data["response_due_date"] = issue.get("response_due_date")
             # If the order is a replacement, update the replacement status in the current
             # order and mark the status as REPLACED in the original order
             if order.order_replace_status == OrderReplaceStatusEnum.REPLACEMENT:
@@ -272,6 +290,8 @@ class OrderService:
         order = OrderModel.find_by_id(order_id)
         if not order:
             raise ResourceNotFoundError(f"Order with ID {order_id} not found")
+        if order.is_draft:
+            raise UnprocessableEntityError("A Draft Order cannot be linked")
 
         # Also get the inspection to which we are linking, check user has access, check status
         inspection_id = link.get("inspection_id")
@@ -322,7 +342,8 @@ class OrderService:
         order_data = _create_order_data(order.inspection, order)
         if output_format == "docx":
             file_stream = BytesIO()
-            generate_order_docx(order_data).save(file_stream)
+            watermark = DRAFT_ORDER_WATERMARK if order.is_draft else None
+            generate_order_docx(order_data, watermark=watermark).save(file_stream)
             file_stream.seek(0)
             current_app.logger.info(f"Generated DOCX for order {order_id}")
             return file_stream, order
@@ -365,7 +386,7 @@ class OrderService:
 
         # Generate the where_as and now_therefore content
         where_as, now_therefore = _create_where_as_and_now_therefore(
-            inspection, order.order_number, section_id, requirement_ids
+            inspection, order.order_number, section_id, requirement_ids, order.is_draft
         )
 
         # Update only the requested field
@@ -406,6 +427,8 @@ class OrderService:
         ServiceUtils.inspection_status_check(inspection)
 
         # Check if the original order can be replaced
+        if original_order.is_draft:
+            raise UnprocessableEntityError("A Draft Order cannot be replaced")
         if original_order.order_replace_status == OrderReplaceStatusEnum.REPLACED:
             raise UnprocessableEntityError("Order has already been replaced")
         if original_order.order_replace_status == OrderReplaceStatusEnum.REPLACEMENT:
@@ -430,11 +453,7 @@ class OrderService:
                 inspection.case_file.project_id, inspection.case_file.id
             )
 
-        # Check if the provided order number already exists
-        if new_order_number and OrderModel.get_by_order_number(new_order_number):
-            raise UnprocessableEntityError(
-                f"Order number '{new_order_number}' already exists"
-            )
+        _check_order_number_available(new_order_number)
 
         # Create the replacement order data
         replacement_order_data = {
@@ -519,17 +538,18 @@ def _create_order_obj(inspection, order_data: dict) -> dict:
     if not section_id:
         default_section = SectionModel.get_by_name_act(DEFAULT_SECTION, DEFAULT_ACT)
         section_id = default_section.id
+    is_draft = order_data.get("is_draft", False)
     order_number = order_data.get("order_number", None)
     if not order_number:
         order_number = _create_order_number(
-            inspection.case_file.project_id, inspection.case_file.id
+            inspection.case_file.project_id, inspection.case_file.id, is_draft
         )
     where_as = order_data.get("where_as")
     now_therefore = order_data.get("now_therefore")
     if not where_as or not now_therefore:
         generated_where_as, generated_now_therefore = (
             _create_where_as_and_now_therefore(
-                inspection, order_number, section_id, requirement_ids
+                inspection, order_number, section_id, requirement_ids, is_draft
             )
         )
         where_as = where_as or generated_where_as
@@ -547,11 +567,12 @@ def _create_order_obj(inspection, order_data: dict) -> dict:
         "order_status": OrderStatusEnum.CREATED,
         "order_progress": OrderProgressEnum.DRAFTING,
         "order_replace_status": OrderReplaceStatusEnum.ORIGINAL,
+        "is_draft": is_draft,
     }
 
 
-def _create_where_as_and_now_therefore(
-    inspection, order_number, section_id, requirement_ids
+def _create_where_as_and_now_therefore(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    inspection, order_number, section_id, requirement_ids, is_draft=False
 ):
     """Create where_as and now_therefore."""
     section = SectionModel.find_by_id(section_id)
@@ -603,15 +624,32 @@ def _create_where_as_and_now_therefore(
         "requirement_sources": ", ".join(requirement_sources),
     }
 
-    where_as = render_template_with_data("WHERE_AS", WHERE_AS, whereas_data)
-    now_therefore = render_template_with_data(
-        "NOW_THEREFORE", NOW_THEREFORE, whereas_data
+    templates = DRAFT_ORDER_TEMPLATES if is_draft else ORDER_TEMPLATES
+    where_as, now_therefore = (
+        render_template_with_data(name, template, whereas_data) for name, template in templates
     )
     return where_as, now_therefore
 
 
-def _create_order_number(project_id: int, case_file_id: int) -> str:
-    """Generate the order number."""
+def _enforcement_action_id(is_draft: bool) -> int:
+    """Return the enforcement action an order's requirements must carry."""
+    if is_draft:
+        return EnforcementActionOptionEnum.REFERRAL_TO_ORDER.value
+    return EnforcementActionOptionEnum.ORDER.value
+
+
+def _check_order_number_available(order_number: str):
+    """Reject an order number already used, or reserved by a Draft Order (OR002 while OR002_DRAFT exists)."""
+    if not order_number:
+        return
+    if OrderModel.get_by_order_number(order_number) or OrderModel.get_by_order_number(
+        order_number + DRAFT_ORDER_SUFFIX
+    ):
+        raise UnprocessableEntityError(f"Order number '{order_number}' already exists")
+
+
+def _create_order_number(project_id: int, case_file_id: int, is_draft: bool = False) -> str:
+    """Generate the order number. Orders and Draft Orders share one sequence per case file."""
     project_code = ServiceUtils.get_project_abbreviation(project_id)
     case_file = CaseFileModel.find_by_id(case_file_id)
     if not case_file:
@@ -619,7 +657,7 @@ def _create_order_number(project_id: int, case_file_id: int) -> str:
     if case_file.project_id != project_id:
         raise UnprocessableEntityError("Given project and case file don't match")
 
-    pattern = rf"^{project_code}_{case_file.case_file_number}_OR[0-9]{{3}}$"
+    pattern = rf"^{project_code}_{case_file.case_file_number}_OR[0-9]{{3}}({DRAFT_ORDER_SUFFIX})?$"
     count = OrderModel.get_latest_order_number_count(case_file_id, project_id, pattern)
-    serial_number = f"{count:03}"
-    return f"{project_code}_{case_file.case_file_number}_OR{serial_number}"
+    order_number = f"{project_code}_{case_file.case_file_number}_OR{count:03}"
+    return order_number + DRAFT_ORDER_SUFFIX if is_draft else order_number

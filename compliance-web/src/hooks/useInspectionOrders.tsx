@@ -147,6 +147,7 @@ const issueOrder = ({
   inspectionOrderId: number;
   issuePayload: {
     date_issued: string;
+    response_due_date?: string;
   };
 }) => {
   return request({
