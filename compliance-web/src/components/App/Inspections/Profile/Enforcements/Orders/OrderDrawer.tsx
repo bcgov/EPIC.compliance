@@ -27,6 +27,7 @@ import { BCDesignTokens } from "epic.theme";
 import EnforcementDownloadDocxButton from "@/components/App/Inspections/Profile/Enforcements/EnforcementDownloadDocxButton";
 import {
   EnforcementActionEnum,
+  InspectionStatusEnum,
   OrderProgressEnum,
   OrderStatusEnum,
 } from "@/utils/constants";
@@ -107,6 +108,11 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     []
   );
   const isOtbh = enforcementOrder.order_status?.id === OrderStatusEnum.OTBH;
+  // The API refuses any change once the inspection is Closed or Canceled
+  const isInspectionLocked = [
+    InspectionStatusEnum.CLOSED,
+    InspectionStatusEnum.CANCELED,
+  ].includes(inspection.inspection_status as InspectionStatusEnum);
   const documentName = getOrderDocumentName(enforcementOrder.is_draft);
   const requirementIds = useMemo(
     () =>
@@ -386,6 +392,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
                   label="Response Due Date"
                   sx={{ width: "100%", mb: 2 }}
                   onAccept={saveResponseDueDate}
+                  disabled={isInspectionLocked}
                 />
               </Box>
             )}

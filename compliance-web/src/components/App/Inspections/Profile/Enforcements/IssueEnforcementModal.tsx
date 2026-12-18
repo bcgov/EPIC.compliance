@@ -25,8 +25,11 @@ type IssueEnforcementModalProps = {
 
 const issueEnforcementSchema = yup.object().shape({
   issueDate: yup.mixed<Dayjs>().required("Issuance date is required"),
-  // Draft Order only: optional, and can be entered or changed later
-  responseDueDate: yup.mixed<Dayjs>().nullable(),
+  // Draft Order only: optional, and can be entered or changed later; a half-typed date is refused
+  responseDueDate: yup
+    .mixed<Dayjs>()
+    .nullable()
+    .test("valid-date", "Invalid date", (value) => !value || value.isValid()),
 });
 
 type IssueEnforcementFormType = yup.InferType<typeof issueEnforcementSchema>;
@@ -93,7 +96,7 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
         inspectionOrderId: inspectionOrder?.id ?? 0,
         issuePayload: {
           date_issued: dateUtils.dateToISO(data.issueDate),
-          ...(isDraftOrder && data.responseDueDate?.isValid()
+          ...(isDraftOrder && data.responseDueDate
             ? { response_due_date: dateUtils.dateToISO(data.responseDueDate) }
             : {}),
         },

@@ -149,15 +149,33 @@ describe("Draft Order", () => {
     });
   });
 
+  describe("IssueEnforcementModal, half-typed Response Due Date", () => {
+    it("refuses to issue with a half-typed date", () => {
+      mountWithProviders(
+        <IssueEnforcementModal
+          onSubmit={() => {}}
+          inspectionOrder={draftOrder({
+            order_progress: { id: "APPROVED", name: "Approved" },
+            intended_issuance_date: localMidnight("2026-12-14"),
+          } as Partial<InspectionOrder>)}
+        />
+      );
+
+      typeDate("responseDueDate", "2027");
+      cy.contains("Invalid date").should("be.visible");
+      cy.contains("button", /^Issue$/).should("be.disabled");
+    });
+  });
+
   describe("OrderDrawer", () => {
-    const mountDrawer = (order: InspectionOrder) => {
+    const mountDrawer = (order: InspectionOrder, inspectionData = inspection) => {
       cy.intercept("GET", "**/orders?inspection_id=10", [order]);
       // The title bar resets the form while the drawer store reads closed, as when the drawer shuts
       useDrawer.setState({ isOpen: true });
       mountWithProviders(
         <OrderDrawer
           onSubmit={() => {}}
-          inspection={inspection}
+          inspection={inspectionData}
           enforcementOrder={order}
           staffUsersList={[officer]}
         />
@@ -200,6 +218,18 @@ describe("Draft Order", () => {
       // Leaving the field again without a change saves nothing more
       cy.get('input[name="responseDueDate"]').focus().blur();
       cy.get("@save.all").should("have.length", 1);
+    });
+
+    it("in OTBH, locks the Response Due Date once the inspection is closed", () => {
+      mountDrawer(
+        draftOrder({
+          order_progress: { id: "ISSUED", name: "Issued" },
+          order_status: { id: "OTBH", name: "OTBH" },
+        } as Partial<InspectionOrder>),
+        { ...inspection, inspection_status: "Closed" } as Inspection
+      );
+
+      cy.get('input[name="responseDueDate"]').should("be.disabled");
     });
 
     it("in OTBH, shows the issue date and saves only the Response Due Date", () => {
