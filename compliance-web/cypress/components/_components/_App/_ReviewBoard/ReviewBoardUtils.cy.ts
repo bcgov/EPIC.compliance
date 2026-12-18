@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+/// <reference types="cypress" />
 import { OrderReviewBoardItem } from "@/models/ReviewBoard";
 import { StaffUser } from "@/models/Staff";
 import { APPROVAL_STATUS } from "@/utils/constants";
-import { generateDynamicSections } from "./ReviewBoardUtils";
+import { generateDynamicSections } from "@/components/App/ReviewBoard/ReviewBoardUtils";
 
 const approvedWithIssuanceDate: OrderReviewBoardItem = {
   ir_number: "IR001",
@@ -29,9 +29,9 @@ describe("Review Board - Draft Order", () => {
   it("is in Pending Issuance until issued, like an Order, and reads Draft Order", () => {
     const section = sectionOf(approvedWithIssuanceDate);
 
-    expect(section.sectionTitle).toBe("Pending Issuance");
-    expect(section.items[0].card_type.name).toBe("Draft Order");
-    expect(section.items[0].number).toBe("EAGMOU_20240049_OR002_DRAFT");
+    expect(section.sectionTitle).to.equal("Pending Issuance");
+    expect(section.items[0].card_type.name).to.equal("Draft Order");
+    expect(section.items[0].number).to.equal("EAGMOU_20240049_OR002_DRAFT");
   });
 
   it("moves to Holder Review once issued (OTBH), with the Response Due Date as its due date", () => {
@@ -42,14 +42,14 @@ describe("Review Board - Draft Order", () => {
       response_due_date: "2027-01-15T00:00:00",
     });
 
-    expect(section.sectionTitle).toBe("Holder Review");
-    expect(section.items[0].expected_return_date).toBe("2027-01-15T00:00:00");
+    expect(section.sectionTitle).to.equal("Holder Review");
+    expect(section.items[0].expected_return_date).to.equal("2027-01-15T00:00:00");
   });
 
   it("keeps an Order out of Holder Review", () => {
     const section = sectionOf({ ...approvedWithIssuanceDate, is_draft: false });
 
-    expect(section.sectionTitle).toBe("Pending Issuance");
-    expect(section.items[0].card_type.name).toBe("Order");
+    expect(section.sectionTitle).to.equal("Pending Issuance");
+    expect(section.items[0].card_type.name).to.equal("Order");
   });
 });

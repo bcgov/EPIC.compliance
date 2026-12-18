@@ -640,8 +640,6 @@ def _enforcement_action_id(is_draft: bool) -> int:
 
 def _check_order_number_available(order_number: str):
     """Reject an order number already used, or reserved by a Draft Order (OR002 while OR002_DRAFT exists)."""
-    if not order_number:
-        return
     if OrderModel.get_by_order_number(order_number) or OrderModel.get_by_order_number(
         order_number + DRAFT_ORDER_SUFFIX
     ):

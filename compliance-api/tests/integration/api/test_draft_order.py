@@ -261,6 +261,26 @@ def test_draft_order_is_not_offered_or_linked_as_an_order(
     assert replace.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
+def test_replacement_order_cannot_take_a_number_reserved_by_a_draft(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """Replacing an Order with OR002 is rejected while OR002_DRAFT exists."""
+    order = _create(client, auth_header_super_user, created_inspection, make_requirement(ORDER))
+    draft = _create(
+        client, auth_header_super_user, created_inspection, make_requirement(REFERRAL_TO_ORDER), is_draft=True
+    )
+
+    reserved_number = draft.json["order_number"].removesuffix("_DRAFT")
+    replace = client.post(
+        urljoin(API_BASE_URL, f"{order.json['id']}/replace"),
+        data=json.dumps({"replacement_order_number": reserved_number}),
+        headers=auth_header_super_user,
+    )
+
+    assert replace.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, replace.json
+    assert replace.json["message"] == f"Order number '{reserved_number}' already exists"
+
+
 def test_draft_order_docx_has_draft_watermark(
     client, auth_header_super_user, created_inspection, make_requirement, mocker
 ):
