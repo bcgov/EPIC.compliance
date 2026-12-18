@@ -281,6 +281,94 @@ def test_replacement_order_cannot_take_a_number_reserved_by_a_draft(
     assert replace.json["message"] == f"Order number '{reserved_number}' already exists"
 
 
+REQUIREMENTS_URL = "/api/inspections/{inspection_id}/requirements/{requirement_id}"
+
+
+def _draft_order_for(client, headers, inspection, requirement, issued=False):
+    """Create a Draft Order for the requirement, issued to OTBH if asked."""
+    draft = _create(client, headers, inspection, requirement, is_draft=True)
+    if issued:
+        result = client.patch(
+            urljoin(API_BASE_URL, f"{draft.json['id']}/issue"),
+            data=json.dumps(OrderScenario.issue_value.value),
+            headers=headers,
+        )
+        assert result.status_code == HTTPStatus.NO_CONTENT
+    return draft.json["id"]
+
+
+def _change_action_to_be_determined(client, headers, inspection, requirement):
+    data = copy.copy(InspectionRequirementScenario.default_value.value)
+    data["enforcement_action_ids"] = [EnforcementActionOptionEnum.TO_BE_DETERMINED.value]
+    return client.patch(
+        REQUIREMENTS_URL.format(inspection_id=inspection.id, requirement_id=requirement.id),
+        data=json.dumps(data),
+        headers=headers,
+    )
+
+
+def test_delete_requirement_deletes_its_drafting_draft_order(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """Deleting the only requirement of a Draft Order in Drafting deletes the Draft Order."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    draft_id = _draft_order_for(client, auth_header_super_user, created_inspection, requirement)
+
+    result = client.delete(
+        REQUIREMENTS_URL.format(inspection_id=created_inspection.id, requirement_id=requirement.id),
+        headers=auth_header_super_user,
+    )
+
+    assert result.status_code == HTTPStatus.NO_CONTENT
+    assert Order.find_by_id(draft_id) is None
+
+
+def test_delete_requirement_blocked_by_issued_draft_order(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """A requirement whose Draft Order is issued (OTBH) cannot be deleted."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    draft_id = _draft_order_for(client, auth_header_super_user, created_inspection, requirement, issued=True)
+
+    result = client.delete(
+        REQUIREMENTS_URL.format(inspection_id=created_inspection.id, requirement_id=requirement.id),
+        headers=auth_header_super_user,
+    )
+
+    assert result.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert result.json["message"] == "Active order found"
+    assert Order.find_by_id(draft_id) is not None
+
+
+def test_change_action_removes_drafting_draft_order(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """Changing Referral to Order to another action removes its Draft Order in Drafting."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    draft_id = _draft_order_for(client, auth_header_super_user, created_inspection, requirement)
+
+    result = _change_action_to_be_determined(client, auth_header_super_user, created_inspection, requirement)
+
+    assert result.status_code == HTTPStatus.OK, result.json
+    assert Order.find_by_id(draft_id) is None
+
+
+def test_change_action_blocked_by_issued_draft_order(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """Referral to Order cannot be changed once its Draft Order is issued (OTBH)."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    draft_id = _draft_order_for(client, auth_header_super_user, created_inspection, requirement, issued=True)
+
+    result = _change_action_to_be_determined(client, auth_header_super_user, created_inspection, requirement)
+
+    assert result.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert result.json["message"] == (
+        "You cannot change enforcement action as draft order exists and is not in DRAFTING status."
+    )
+    assert Order.find_by_id(draft_id) is not None
+
+
 def test_draft_order_docx_has_draft_watermark(
     client, auth_header_super_user, created_inspection, make_requirement, mocker
 ):
