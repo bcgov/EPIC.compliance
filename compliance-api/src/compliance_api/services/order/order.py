@@ -128,7 +128,13 @@ class OrderService:
         ServiceUtils.access_check_update_for_inspection(inspection)
         ServiceUtils.inspection_status_check(inspection)
         if order.order_status == OrderStatusEnum.OTBH:
-            # An issued Draft Order is read-only except for its Response Due Date
+            # An issued Draft Order is read-only except for its Response Due Date. A save
+            # without the field (e.g. from a drawer opened before issuance) must not clear it;
+            # an explicit null still does.
+            if "response_due_date" not in update_data:
+                raise UnprocessableEntityError(
+                    "An issued Draft Order can only have its Response Due Date changed"
+                )
             return OrderModel.update_order(
                 order_id, {"response_due_date": update_data.get("response_due_date")}
             )

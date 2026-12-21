@@ -260,5 +260,42 @@ describe("Draft Order", () => {
           expect(body).not.to.have.property("where_as");
         });
     });
+
+    const issuedWithDueDate = () =>
+      draftOrder({
+        order_progress: { id: "ISSUED", name: "Issued" },
+        order_status: { id: "OTBH", name: "OTBH" },
+        date_issued: localMidnight("2026-12-14"),
+        response_due_date: localMidnight("2027-01-15"),
+      } as Partial<InspectionOrder>);
+
+    it("in OTBH, keeps the Response Due Date empty after clearing it", () => {
+      const issued = issuedWithDueDate();
+      cy.intercept("PATCH", "**/orders/50", { ...issued, response_due_date: null }).as("save");
+      mountDrawer(issued);
+
+      cy.get('input[name="responseDueDate"]').click().type("{selectall}{backspace}").blur();
+      cy.wait("@save")
+        .its("request.body")
+        .should((body) => expect(body.response_due_date).to.equal(null));
+      cy.get('input[name="responseDueDate"]').should("not.have.value", "2027-01-15");
+    });
+
+    it("in OTBH, saves once when a year and then a day are picked", () => {
+      const issued = issuedWithDueDate();
+      cy.intercept("PATCH", "**/orders/50", { ...issued, response_due_date: localMidnight("2028-01-20") }).as("save");
+      mountDrawer(issued);
+
+      cy.get('input[name="responseDueDate"]')
+        .closest(".MuiFormControl-root")
+        .find('button[aria-label^="Choose date"]')
+        .click();
+      cy.get(".MuiPickersCalendarHeader-switchViewButton").click();
+      cy.contains(".MuiPickersYear-yearButton", /^2028$/).click();
+      cy.get("@save.all").should("have.length", 0);
+      cy.get(".MuiPickersDay-root").contains(/^20$/).click();
+      cy.wait("@save").its("request.body.response_due_date").should("equal", localMidnight("2028-01-20"));
+      cy.get("@save.all").should("have.length", 1);
+    });
   });
 });

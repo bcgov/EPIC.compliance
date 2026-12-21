@@ -228,6 +228,49 @@ def test_otbh_draft_order_saves_only_response_due_date(
     assert saved.response_due_date.date().isoformat() == "2027-02-01"
 
 
+def _issued_with_due_date(client, headers, inspection, requirement):
+    """Create a Draft Order and issue it with a Response Due Date of 2027-01-15."""
+    draft = _create(client, headers, inspection, requirement, is_draft=True)
+    issue = copy.copy(OrderScenario.issue_value.value)
+    issue["response_due_date"] = "2027-01-15T08:00:00.000000Z"
+    client.patch(urljoin(API_BASE_URL, f"{draft.json['id']}/issue"), data=json.dumps(issue), headers=headers)
+    return draft.json["id"]
+
+
+def test_otbh_update_without_response_due_date_is_refused(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """A save that leaves out the Response Due Date (a drawer opened before issuance) keeps the date."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    order_id = _issued_with_due_date(client, auth_header_super_user, created_inspection, requirement)
+
+    update = {
+        "inspection_id": created_inspection.id,
+        "inspection_requirement_ids": [requirement.id],
+        "where_as": "Changed",
+    }
+    result = client.patch(urljoin(API_BASE_URL, str(order_id)), data=json.dumps(update), headers=auth_header_super_user)
+    assert result.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, result.json
+    assert Order.find_by_id(order_id).response_due_date.date().isoformat() == "2027-01-15"
+
+
+def test_otbh_update_with_null_response_due_date_clears_it(
+    client, auth_header_super_user, created_inspection, make_requirement
+):
+    """An explicit null clears the Response Due Date."""
+    requirement = make_requirement(REFERRAL_TO_ORDER)
+    order_id = _issued_with_due_date(client, auth_header_super_user, created_inspection, requirement)
+
+    update = {
+        "inspection_id": created_inspection.id,
+        "inspection_requirement_ids": [requirement.id],
+        "response_due_date": None,
+    }
+    result = client.patch(urljoin(API_BASE_URL, str(order_id)), data=json.dumps(update), headers=auth_header_super_user)
+    assert result.status_code == HTTPStatus.OK, result.json
+    assert Order.find_by_id(order_id).response_due_date is None
+
+
 def test_draft_order_is_not_offered_or_linked_as_an_order(
     client, auth_header_super_user, created_inspection, make_requirement
 ):

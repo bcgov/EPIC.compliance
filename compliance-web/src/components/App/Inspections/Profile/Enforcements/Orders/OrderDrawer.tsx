@@ -147,9 +147,10 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
           : data.intended_issuance_date
             ? dayjs(data.intended_issuance_date)
             : undefined,
+      // null, not undefined: reset() with undefined falls back to the first-loaded date
       responseDueDate: data.response_due_date
         ? dayjs(data.response_due_date)
-        : undefined,
+        : null,
     };
   }, []);
 
@@ -386,7 +387,13 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
               />
             </Stack>
             {isOtbh && (
-              <Box onBlur={saveResponseDueDate}>
+              <Box
+                onBlur={(event) => {
+                  // The calendar popup is portaled but its blurs still bubble here through
+                  // React; only a blur from the field itself means a typed date is done
+                  if (event.currentTarget.contains(event.target)) saveResponseDueDate();
+                }}
+              >
                 <ControlledDateField
                   name="responseDueDate"
                   label="Response Due Date"
