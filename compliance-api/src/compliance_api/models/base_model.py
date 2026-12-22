@@ -25,10 +25,12 @@ class BaseModel(db.Model):
 
     __abstract__ = True
 
-    created_date = Column(DateTime, default=datetime.now(timezone.utc), nullable=False)
+    created_date = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
     updated_date = Column(
         DateTime,
-        default=datetime.now(timezone.utc),
+        default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=True,
     )
