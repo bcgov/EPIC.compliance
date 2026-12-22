@@ -717,9 +717,11 @@ class InspectionRecordDataBuilder:
         elif action == EnforcementActionOptionEnum.ORDER:
             items = OrderModel.get_by_inspection_id(self.inspection.id)
             if items:
+                # A Draft Order is not an Order: it never produces the Order sentence
                 items = [
                     item for item in items
                     if item.order_replace_status == OrderReplaceStatusEnum.ORIGINAL
+                    and not item.is_draft
                 ]
             if ir_status_id == IRStatusEnum.PRELIMINARY.value:
                 items = [

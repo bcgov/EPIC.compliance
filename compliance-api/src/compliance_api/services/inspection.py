@@ -44,6 +44,7 @@ from compliance_api.models.charge_recommendation import \
     ChargeRecommendationInspectionRequirementMap as ChargeRecommendationInspectionRequirementMapModel
 from compliance_api.models.compliance_finding import ComplianceFindingOptionEnum
 from compliance_api.models.db import session_scope
+from compliance_api.models.enforcement_action import ORDER_ENFORCEMENT_ACTION_IDS
 from compliance_api.models.enforcement_action import EnforcementActionOption as EnforcementActionOptionModel
 from compliance_api.models.enforcement_action import EnforcementActionOptionEnum
 from compliance_api.models.inspection_record import InspectionRecord, IRProgressEnum
@@ -578,6 +579,7 @@ class InspectionService:
                 order_map,
                 and_(
                     order_map.inspection_requirement_id == req.id,
+                    # Only Order: a Referral to Order (Draft Order or not) never blocks closing
                     enf_map.enforcement_action_id
                     == EnforcementActionOptionEnum.ORDER.value,
                     order_map.is_active.is_(True),
@@ -722,7 +724,7 @@ def _handle_close_as_note(inspection, session):
         )
         if req_enf_maps:
             if any(
-                enf_map.enforcement_action_id == EnforcementActionOptionEnum.ORDER.value
+                enf_map.enforcement_action_id in ORDER_ENFORCEMENT_ACTION_IDS
                 for enf_map in req_enf_maps
             ):
                 req_order_map = (
@@ -734,7 +736,7 @@ def _handle_close_as_note(inspection, session):
                     req_order_map
                     and req_order_map.order.order_progress == OrderProgressEnum.ISSUED
                 ):
-                    #  Retain the enforcement action status if the Order is issued
+                    #  Retain the enforcement action status if the Order or Draft Order is issued
                     continue
             #  In all other cases, change the enforcement action to 'Not Applicable'
             #  and compliance finding to 'Not Determined'
@@ -1543,7 +1545,7 @@ def _bulk_fetch_enforcement_actions_and_requirement_details(
         if enforcement_action_id is not None:
             action_type = EnforcementActionOptionEnum(enforcement_action_id)
 
-        if action_type == EnforcementActionOptionEnum.ORDER and order:
+        if enforcement_action_id in ORDER_ENFORCEMENT_ACTION_IDS and order:
             item["enforcement_action"] = _set_order_enforcement_action_object(
                 item["enforcement_action"], order
             )

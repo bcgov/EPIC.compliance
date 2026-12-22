@@ -61,7 +61,9 @@ const EnforcementCard = ({
 
   const enforcementActionType = useMemo(() => {
     if (order) {
-      return EnforcementActionEnum.ORDER;
+      return order.is_draft
+        ? EnforcementActionEnum.REFERRAL_TO_ORDER
+        : EnforcementActionEnum.ORDER;
     } else if (warningLetter) {
       return EnforcementActionEnum.WARNING_LETTER;
     } else if (administrativePenalty) {
@@ -171,8 +173,19 @@ const EnforcementCard = ({
                       )
                     : ""
                 }
-                gridProps={{ xs: 6 }}
+                gridProps={{ xs: order?.is_draft ? 3 : 6 }}
               />
+              {order?.is_draft && (
+                <GridLabelValuePair
+                  label="Response Due Date"
+                  value={
+                    order.response_due_date
+                      ? dateUtils.formatDate(order.response_due_date)
+                      : ""
+                  }
+                  gridProps={{ xs: 3 }}
+                />
+              )}
             </>
           )}
           {administrativePenalty && (

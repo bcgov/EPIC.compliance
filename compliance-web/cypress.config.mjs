@@ -32,6 +32,16 @@ export default defineConfig({
             "@": path.resolve(dirname, "src"),
           },
         },
+        // Pre-bundle deps that specs only import late in the run. Otherwise Vite finds them
+        // mid-run, re-optimizes and reloads, and the support file import in flight fails.
+        optimizeDeps: {
+          include: [
+            "react-dom/client",
+            "@tanstack/query-core",
+            "@tanstack/react-query-devtools",
+            "@epic/centre-analytics",
+          ],
+        },
       }),
     },
   },

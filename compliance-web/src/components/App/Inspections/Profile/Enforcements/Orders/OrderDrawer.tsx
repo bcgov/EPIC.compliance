@@ -8,7 +8,7 @@ import { Inspection } from "@/models/Inspection";
 import { useMenuStore } from "@/store/menuStore";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Box, Button, Stack } from "@mui/material";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import * as yup from "yup";
 import {
@@ -27,9 +27,11 @@ import { BCDesignTokens } from "epic.theme";
 import EnforcementDownloadDocxButton from "@/components/App/Inspections/Profile/Enforcements/EnforcementDownloadDocxButton";
 import {
   EnforcementActionEnum,
+  InspectionStatusEnum,
   OrderProgressEnum,
   OrderStatusEnum,
 } from "@/utils/constants";
+import { getOrderDocumentName } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import OrderApprovalButtons from "@/components/App/Inspections/Profile/Enforcements/Orders/OrderApprovalButtons";
 import EnforcementStatusFlag from "@/components/App/Inspections/Profile/Enforcements/EnforcementStatusFlag";
 import { RestartAltRounded } from "@mui/icons-material";
@@ -64,6 +66,7 @@ const enforcementSchema = yup.object().shape({
     .required("Issuing Officer is required"),
   section: yup.object<EnforcementSection>().required("Section is required"),
   intendedIssuanceDate: yup.mixed<Dayjs>().nullable().typeError("Invalid date"),
+  responseDueDate: yup.mixed<Dayjs>().nullable().typeError("Invalid date"),
 });
 
 type EnforcementFormType = yup.InferType<typeof enforcementSchema>;
@@ -74,6 +77,7 @@ const initFormData = {
   issuingOfficer: {} as StaffUser,
   section: {} as EnforcementSection,
   intendedIssuanceDate: undefined,
+  responseDueDate: undefined,
 };
 
 const OrderDrawer: React.FC<OrderDrawerProps> = ({
@@ -93,9 +97,29 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     [enforcementOrder.order_progress]
   );
 
+  // An issued Draft Order (OTBH) is read-only too, except for its Response Due Date
   const CLOSED_ORDER_STATUSES: OrderStatusEnum[] = useMemo(
-    () => [OrderStatusEnum.OPEN, OrderStatusEnum.CLOSED, OrderStatusEnum.RESCINDED],
+    () => [
+      OrderStatusEnum.OPEN,
+      OrderStatusEnum.CLOSED,
+      OrderStatusEnum.RESCINDED,
+      OrderStatusEnum.OTBH,
+    ],
     []
+  );
+  const isOtbh = enforcementOrder.order_status?.id === OrderStatusEnum.OTBH;
+  // The API refuses any change once the inspection is Closed or Canceled
+  const isInspectionLocked = [
+    InspectionStatusEnum.CLOSED,
+    InspectionStatusEnum.CANCELED,
+  ].includes(inspection.inspection_status as InspectionStatusEnum);
+  const documentName = getOrderDocumentName(enforcementOrder.is_draft);
+  const requirementIds = useMemo(
+    () =>
+      enforcementOrder.order_requirement_maps?.map(
+        (map) => map.inspection_requirement_id
+      ) || [],
+    [enforcementOrder.order_requirement_maps]
   );
 
   const isOrderClosed = useMemo(() => {
@@ -116,9 +140,17 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
       },
       issuingOfficer: data.issuing_officer as StaffUser,
       section: data.section as EnforcementSection,
-      intendedIssuanceDate: data.intended_issuance_date
-        ? dayjs(data.intended_issuance_date)
-        : undefined,
+      // Once a Draft Order is issued, the Issuance Date shows the actual issue date
+      intendedIssuanceDate:
+        data.order_status?.id === OrderStatusEnum.OTBH && data.date_issued
+          ? dayjs(data.date_issued)
+          : data.intended_issuance_date
+            ? dayjs(data.intended_issuance_date)
+            : undefined,
+      // null, not undefined: reset() with undefined falls back to the first-loaded date
+      responseDueDate: data.response_due_date
+        ? dayjs(data.response_due_date)
+        : null,
     };
   }, []);
 
@@ -135,7 +167,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     defaultValues,
   });
 
-  const { handleSubmit, reset } = methods;
+  const { handleSubmit, reset, getValues } = methods;
 
   const onSuccess = useCallback(
     (data: InspectionOrder) => {
@@ -164,10 +196,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
       if (enforcementOrder) {
         const orderData: InspectionOrderAPIData = {
           inspection_id: inspection.id,
-          inspection_requirement_ids:
-            enforcementOrder.order_requirement_maps?.map(
-              (map) => map.inspection_requirement_id
-            ) || [],
+          inspection_requirement_ids: requirementIds,
           where_as: formData.whereAs?.html || undefined,
           now_therefore: formData.nowTherefore?.html || undefined,
           issuing_officer_id: (formData.issuingOfficer as StaffUser).id,
@@ -182,13 +211,39 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
         });
       }
     },
-    [enforcementOrder, inspection.id, updateInspectionOrder]
+    [enforcementOrder, inspection.id, requirementIds, updateInspectionOrder]
   );
 
+  // On an issued Draft Order the Response Due Date saves as soon as it is picked from
+  // the calendar, or typed and the field left; the API saves only this field in OTBH
+  const savedResponseDueDate = useRef<string | null>(
+    enforcementOrder.response_due_date ?? null
+  );
+  const saveResponseDueDate = useCallback(() => {
+    const date = getValues("responseDueDate") as Dayjs | null | undefined;
+    if (date && !date.isValid()) return; // still being typed
+    const saved = savedResponseDueDate.current;
+    if (date ? saved && date.isSame(dayjs(saved)) : !saved) return; // unchanged
+    const responseDueDate = date ? date.toISOString() : null;
+    // Recorded before the request, so the blur that follows a calendar pick saves nothing more
+    savedResponseDueDate.current = responseDueDate;
+    updateInspectionOrder(
+      {
+        inspectionOrderId: enforcementOrder.id || 0,
+        inspectionOrder: {
+          inspection_id: inspection.id,
+          inspection_requirement_ids: requirementIds,
+          response_due_date: responseDueDate,
+        },
+      },
+      { onError: () => (savedResponseDueDate.current = saved) }
+    );
+  }, [enforcementOrder.id, inspection.id, requirementIds, updateInspectionOrder, getValues]);
+
   const onDeleteSuccess = useCallback(() => {
-    onSubmit("Order deleted successfully!", true);
+    onSubmit(`${documentName} deleted successfully!`, true);
     reset();
-  }, [onSubmit, reset]);
+  }, [onSubmit, reset, documentName]);
 
   const { mutate: deleteInspectionOrder } =
     useDeleteInspectionOrder(onDeleteSuccess);
@@ -225,7 +280,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
     <FormProvider {...methods}>
       <form onSubmit={handleSubmit(onSubmitHandler)}>
         <DrawerTitleBar
-          title={enforcementOrder.order_number || "Edit Order"}
+          title={enforcementOrder.order_number || `Edit ${documentName}`}
           isFormDirtyCheck
           statusFlag={
             <EnforcementStatusFlag
@@ -331,6 +386,23 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
                 disabled={isOrderClosed}
               />
             </Stack>
+            {isOtbh && (
+              <Box
+                onBlur={(event) => {
+                  // The calendar popup is portaled but its blurs still bubble here through
+                  // React; only a blur from the field itself means a typed date is done
+                  if (event.currentTarget.contains(event.target)) saveResponseDueDate();
+                }}
+              >
+                <ControlledDateField
+                  name="responseDueDate"
+                  label="Response Due Date"
+                  sx={{ width: "100%", mb: 2 }}
+                  onAccept={saveResponseDueDate}
+                  disabled={isInspectionLocked}
+                />
+              </Box>
+            )}
             <ControlledLexicalEditor
               label="NOW THEREFORE"
               name="nowTherefore"
@@ -343,8 +415,8 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
         <DrawerActionBarBottom
           isShowActionBar={!!enforcementOrder && !isOrderClosed}
           onDeleteAction={onDeleteOrder}
-          onDeleteTitle="Delete Order"
-          onDeleteDescription={`You are about to delete Order ${enforcementOrder.order_number}. Are you sure?`}
+          onDeleteTitle={`Delete ${documentName}`}
+          onDeleteDescription={`You are about to delete ${documentName} ${enforcementOrder.order_number}. Are you sure?`}
           isLoading={isUpdateInspectionOrderPending}
         />
       </form>

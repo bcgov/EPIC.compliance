@@ -50,7 +50,11 @@ const EnforcementStatusFlag: FC<EnforcementStatusFlagProps> = ({
       name: "",
       color: "default",
     };
-    if (enforcementActionType === EnforcementActionEnum.ORDER) {
+    // A Referral to Order's document is a Draft Order, which follows the Order flow
+    if (
+      enforcementActionType === EnforcementActionEnum.ORDER ||
+      enforcementActionType === EnforcementActionEnum.REFERRAL_TO_ORDER
+    ) {
       const orderProgress =
         enforcementActionDetails?.progress || order?.order_progress;
       const orderStatus =
@@ -62,6 +66,10 @@ const EnforcementStatusFlag: FC<EnforcementStatusFlagProps> = ({
         status.color = "success";
       } else if (orderProgress?.id === OrderProgressEnum.DEPUTY_REVIEW) {
         status.color = "warning";
+      } else if (orderStatus?.id === OrderStatusEnum.OTBH) {
+        // An issued Draft Order waits for the holder's response
+        status.name = orderStatus.name;
+        status.color = "success";
       } else if (orderProgress?.id === OrderProgressEnum.ISSUED) {
         status.name = "Open";
         status.color = "success";

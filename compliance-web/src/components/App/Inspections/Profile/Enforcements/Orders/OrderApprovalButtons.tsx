@@ -27,6 +27,7 @@ import { InspectionOrder } from "@/models/InspectionOrder";
 import ConfirmationModal from "@/components/Shared/Popups/ConfirmationModal";
 import { useQueryClient } from "@tanstack/react-query";
 import IssueEnforcementModal from "@/components/App/Inspections/Profile/Enforcements/IssueEnforcementModal";
+import { getOrderDocumentName } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import { useDrawer } from "@/store/drawerStore";
 import OrderRescindModal from "./OrderRescindModal";
 import { Inspection } from "@/models/Inspection";
@@ -179,6 +180,10 @@ const OrderApprovalButtons = ({
   const { mutate: updateOrderStatus } =
     useUpdateOrderStatus(onStatusUpdateSuccess);
 
+  const documentName = getOrderDocumentName(latestOrder.is_draft);
+  // An issued Draft Order waits for the holder's response (Opportunity To Be Heard)
+  const isOtbh = latestOrder.order_status?.id === OrderStatusEnum.OTBH;
+
   const isInDeputyReview = useMemo(
     () => latestOrder.order_progress?.id === OrderProgressEnum.DEPUTY_REVIEW,
     [latestOrder.order_progress]
@@ -247,10 +252,10 @@ const OrderApprovalButtons = ({
       setOpen({
         content: (
           <ConfirmationModal
-            title={`${isApprove ? "Approve" : "Reject"} Order?`}
-            description={`You are about to ${isApprove ? "approve" : "reject"} this Order. ${
+            title={`${isApprove ? "Approve" : "Reject"} ${documentName}?`}
+            description={`You are about to ${isApprove ? "approve" : "reject"} this ${documentName}. ${
               !isApprove
-                ? "This action will return the Order to the officer for further review and revision. "
+                ? `This action will return the ${documentName} to the officer for further review and revision. `
                 : ""
             }Are you sure?`}
             confirmButtonText={isApprove ? "Approve" : "Reject"}
@@ -276,6 +281,7 @@ const OrderApprovalButtons = ({
       updateOrderApprovalStatus,
       latestOrder.id,
       orderApprovalsData,
+      documentName,
     ]
   );
 
@@ -389,8 +395,12 @@ const OrderApprovalButtons = ({
           onClick={handleIssueButtonClick}
           disabled={isIssueButtonDisabled}
         >
-          Issue Order
+          Issue {documentName}
         </Button>
+      )}
+      {isOtbh && (
+        // What recording the holder's response does is defined in a later ticket
+        <Button disabled>Record Holder Response</Button>
       )}
         <Box sx={{ display: "inline-flex", gap: 2 }}>
           {isShowRescindButton && <Button color="secondary" onClick={handleRescindButtonClick}>

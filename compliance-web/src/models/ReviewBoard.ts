@@ -31,6 +31,7 @@ export interface ReviewBoardItem {
   expected_return_date?: string;
   date_response?: string;
   issuing_officer?: StaffUser;
+  order_status?: OrderStatus;
 }
 
 export interface ReviewBoardSection {
@@ -73,6 +74,8 @@ export interface OrderReviewBoardItem {
   approval_status: ApprovalStatus,
   intended_issuance_date: string,
   inspection_types: string,
+  is_draft?: boolean,
+  response_due_date?: string,
 }
 
 export interface WarningLetterReviewBoardItem {

@@ -338,6 +338,11 @@ class ReviewBoardOrderSchema(Schema):
     intended_issuance_date = fields.DateTime(
         format=INPUT_DATE_TIME_FORMAT, dump_only=True
     )
+    # Draft Order fields
+    is_draft = fields.Bool(dump_only=True)
+    response_due_date = fields.DateTime(
+        format=INPUT_DATE_TIME_FORMAT, dump_only=True, allow_none=True
+    )
 
     def get_project_title(self, obj):
         """Get project title from inspection."""

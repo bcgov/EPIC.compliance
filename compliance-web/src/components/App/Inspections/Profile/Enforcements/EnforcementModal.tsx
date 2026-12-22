@@ -25,6 +25,8 @@ type EnforcementModalProps = {
   isLoading?: boolean;
   children?: ReactNode;
   additionalFormFields?: ReactNode;
+  // Name of the document being created, when it differs from the action (Referral to Order creates a Draft Order)
+  documentName?: string;
 };
 
 const EnforcementModal = ({
@@ -37,6 +39,7 @@ const EnforcementModal = ({
   isLoading = false,
   children,
   additionalFormFields,
+  documentName,
 }: EnforcementModalProps) => {
   const defaultValues = useMemo(() => {
     if (requirement) {
@@ -112,8 +115,8 @@ const EnforcementModal = ({
                 border: `1px solid ${BCDesignTokens.supportBorderColorDanger}`,
               };
               const enforcementActionNames = requirement.enforcement_action_data.filter((action) => action.id === enforcementAction);
-              let enforcementActionName = "Restorative Justice";
-              if (enforcementActionNames.length > 0) {
+              let enforcementActionName = documentName ?? "Restorative Justice";
+              if (!documentName && enforcementActionNames.length > 0) {
                 enforcementActionName = enforcementActionNames[0].name;
               }
               return (

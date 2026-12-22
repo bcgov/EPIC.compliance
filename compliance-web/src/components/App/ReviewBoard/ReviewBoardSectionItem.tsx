@@ -2,6 +2,7 @@ import { ReviewBoardItem } from "@/models/ReviewBoard";
 import { ReviewBoardCardTypeEnum } from "@/components/App/ReviewBoard/ReviewBoardUtils";
 import {
   APPROVAL_STATUS,
+  ORDER_DOCUMENT_NAME,
 } from "@/utils/constants";
 import dateUtils from "@/utils/dateUtils";
 import { CalendarMonthRounded } from "@mui/icons-material";
@@ -225,15 +226,17 @@ const ReviewBoardSectionItem = ({
                     {getFormattedDate(item.expected_return_date)}
                   </Typography>
                 </Typography>
-                <Typography
-                  variant="caption"
-                  color={BCDesignTokens.typographyColorPlaceholder}
-                >
-                  Report Sent:
-                  <Typography variant="caption" ml={0.25}>
-                    {getFormattedDate(item.date_report_sent)}
+                {item.card_type.name !== ORDER_DOCUMENT_NAME.DRAFT_ORDER && (
+                  <Typography
+                    variant="caption"
+                    color={BCDesignTokens.typographyColorPlaceholder}
+                  >
+                    Report Sent:
+                    <Typography variant="caption" ml={0.25}>
+                      {getFormattedDate(item.date_report_sent)}
+                    </Typography>
                   </Typography>
-                </Typography>
+                )}
               </>
             )}
             {sectionId === ReviewBoardCardTypeEnum.FINALIZING_RECORD && (

@@ -9,6 +9,7 @@ import {
   BaseEnforcementFormType,
   getDefaultFormValues,
   ENFORCEMENT_MESSAGES,
+  getOrderDocumentName,
 } from "@/components/App/Inspections/Profile/Enforcements/EnforcementUtils";
 import { useCreateInspectionOrder, useLinkInspectionOrder } from "@/hooks/useInspectionOrders";
 import {
@@ -39,6 +40,8 @@ type OrderCreateModalProps = {
   requirement?: InspectionRequirement;
   enforcementAction: EnforcementActionEnum;
   nonProceededRequirements?: InspectionRequirement[];
+  // Create a Draft Order for Referral to Order requirements
+  isDraft?: boolean;
   onSubmit: (data: InspectionOrder) => void;
 };
 
@@ -48,6 +51,7 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
   requirement,
   nonProceededRequirements,
   enforcementAction,
+  isDraft = false,
   onSubmit,
 }) => {
   const queryClient = useQueryClient();
@@ -81,7 +85,10 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
   };
 
   const notifyAndSubmit = (data: InspectionOrder) => {
-    notify.success(ENFORCEMENT_MESSAGES.ORDER_CREATED(data.order_number || ""));
+    const message = isDraft
+      ? ENFORCEMENT_MESSAGES.DRAFT_ORDER_CREATED
+      : ENFORCEMENT_MESSAGES.ORDER_CREATED;
+    notify.success(message(data.order_number || ""));
     onSubmit(data);
     setModalClose();
   };
@@ -101,8 +108,8 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
       const formData = methods.getValues();
       const requirementIds = (data.requirements as InspectionRequirement[]).map((requirement) => requirement.id);
 
-      // Not historical - default to 'create_new'
-      if (!inspectionData.is_history) {
+      // Not historical, or a Draft Order (always created new) - default to 'create_new'
+      if (!inspectionData.is_history || isDraft) {
         formData.orderCreationMethod = "create_new";
       }
 
@@ -147,7 +154,8 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
         inspection_requirement_ids: (
           data.requirements as InspectionRequirement[]
         ).map((requirement) => requirement.id),
-      };//
+        is_draft: isDraft,
+      };
 
       if(formData.orderCreationMethod === 'manual_entry' && formData.manualOrderNumber) {
         orderData.order_number = formData.manualOrderNumber;
@@ -158,7 +166,7 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
         inspectionOrder: orderData,
       });
     },
-    [createInspectionOrder, inspectionData, linkInspectionOrder, methods]
+    [createInspectionOrder, inspectionData, isDraft, linkInspectionOrder, methods]
   );
 
   return (
@@ -168,10 +176,11 @@ const OrderCreateModal: FC<OrderCreateModalProps> = ({
         requirement={requirement}
         nonProceededRequirements={nonProceededRequirements}
         enforcementAction={enforcementAction}
-        title="Create Order"
+        title={`Create ${getOrderDocumentName(isDraft)}`}
+        documentName={isDraft ? getOrderDocumentName(isDraft) : undefined}
         onSubmit={handleBaseSubmit}
         isLoading={isPendingOrder || isPendingLink}
-        additionalFormFields={ inspectionData.is_history &&
+        additionalFormFields={ inspectionData.is_history && !isDraft &&
            <FormProvider {...methods}>
             <OrderCreationOptions
               inspectionData={inspectionData}

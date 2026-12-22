@@ -3,10 +3,8 @@
 from marshmallow import EXCLUDE, fields, post_dump, post_load, validate
 from marshmallow_enum import EnumField
 
-from compliance_api.utils.constant import INPUT_DATE_TIME_FORMAT
-
 from ..models.order import Order, OrderInspectionRequirementMap, OrderStatusEnum
-from .base_schema import AutoSchemaBase, BaseSchema
+from .base_schema import AutoSchemaBase, BaseSchema, input_date_time_field
 from .inspection_requirement import InspectionRequirementSchema
 from .order_approval import OrderApprovalSchema
 from .section import SectionSchema
@@ -25,13 +23,12 @@ class OrderUpdateSchema(BaseSchema):  # pylint: disable=too-many-ancestors
     issuing_officer_id = fields.Integer(
         allow_none=True, metadata={"description": "The issuing officer id"}
     )
-    intended_issuance_date = fields.DateTime(
+    intended_issuance_date = input_date_time_field(
+        "The intended issuance date", allow_none=True
+    )
+    response_due_date = input_date_time_field(
+        "The holder response due date. The only field saved on an issued Draft Order (OTBH)",
         allow_none=True,
-        format=INPUT_DATE_TIME_FORMAT,
-        error_messages={
-            "invalid": f"Not a valid datetime. Expected format: {INPUT_DATE_TIME_FORMAT}."
-        },
-        metadata={"description": "The intended issuance date"},
     )
     where_as = fields.String(allow_none=True, metadata={"description": "The where as"})
     now_therefore = fields.String(
@@ -54,6 +51,10 @@ class OrderCreateSchema(OrderUpdateSchema):  # pylint: disable=too-many-ancestor
 
     order_number = fields.String(
         allow_none=True, metadata={"description": "The unique order number."}
+    )
+    is_draft = fields.Boolean(
+        load_default=False,
+        metadata={"description": "Create a Draft Order for Referral to Order requirements"},
     )
 
 
@@ -166,13 +167,9 @@ class OrderIssueSchema(BaseSchema):
 
         unknown = EXCLUDE
 
-    date_issued = fields.DateTime(
-        required=True,
-        format=INPUT_DATE_TIME_FORMAT,
-        error_messages={
-            "invalid": f"Not a valid datetime. Expected format: {INPUT_DATE_TIME_FORMAT}."
-        },
-        metadata={"description": "The date the order was issued"},
+    date_issued = input_date_time_field("The date the order was issued", required=True)
+    response_due_date = input_date_time_field(
+        "The holder response due date, for a Draft Order", allow_none=True
     )
 
 
