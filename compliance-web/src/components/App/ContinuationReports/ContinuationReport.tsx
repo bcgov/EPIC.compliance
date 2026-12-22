@@ -47,6 +47,7 @@ export default function ContinuationReport({
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchText(searchText);
+      setPage(1); // A new search starts on the first page
     }, 300); // Adjust the delay as needed
 
     return () => {
