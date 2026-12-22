@@ -1,9 +1,13 @@
 """End-to-end checks that the paginated list endpoints reject bad page_size (COMP-932)."""
 from http import HTTPStatus
+from urllib.parse import urlencode
 
 import pytest
 
+from compliance_api.models import ContinuationReport as ContinuationReportModel
+from compliance_api.models import db
 from compliance_api.utils.constant import MAX_PAGE_SIZE
+from compliance_api.utils.enum import ContextEnum
 
 # Every list endpoint that reads page_size straight from request.args.
 LIST_ENDPOINTS = [
@@ -68,3 +72,71 @@ def test_continuation_report_rejects_oversized_page_size(
         HTTPStatus.UNPROCESSABLE_ENTITY,
         HTTPStatus.BAD_REQUEST,
     )
+
+
+def _add_continuation_entry(case_file, text):
+    """Insert a continuation report entry for the case file."""
+    entry = ContinuationReportModel(
+        case_file_id=case_file.id,
+        text=text,
+        rich_text=text,
+        context_type=ContextEnum.CASE_FILE,
+        context_id=case_file.id,
+    )
+    db.session.add(entry)
+    db.session.commit()
+
+
+def _list_continuation_entries(client, headers, case_file, **params):
+    """GET the continuation report list for the case file."""
+    query = urlencode({"case_file_id": case_file.id, "page_no": 1, "page_size": 10, **params})
+    return client.get(f"/api/continuation-reports?{query}", headers=headers)
+
+
+@pytest.mark.parametrize("search_text", [None, "wildcard"])
+def test_continuation_report_page_past_the_end_is_empty_not_404(
+    client, auth_header_super_user, created_case_file, search_text
+):
+    """A page past the last one returns an empty page, not a 404 (COMP-977)."""
+    _add_continuation_entry(created_case_file, "wildcard entry")
+    params = {"page_no": 99}
+    if search_text:
+        params["search_text"] = search_text
+
+    result = _list_continuation_entries(
+        client, auth_header_super_user, created_case_file, **params
+    )
+
+    assert result.status_code == HTTPStatus.OK
+    assert result.json["items"] == []
+    assert result.json["total"] >= 1
+
+
+@pytest.mark.parametrize("search_text", ["x_y", "y%z"])
+def test_continuation_report_search_treats_wildcards_literally(
+    client, auth_header_super_user, created_case_file, search_text
+):
+    """`_` and `%` in the search match themselves, not any character (COMP-977)."""
+    _add_continuation_entry(created_case_file, "wildcard x_y%z")
+    _add_continuation_entry(created_case_file, "wildcard xay-z")
+
+    result = _list_continuation_entries(
+        client, auth_header_super_user, created_case_file, search_text=search_text
+    )
+
+    assert result.status_code == HTTPStatus.OK
+    assert [item["text"] for item in result.json["items"]] == ["wildcard x_y%z"]
+
+
+def test_continuation_report_search_matches_a_literal_backslash(
+    client, auth_header_super_user, created_case_file
+):
+    """A backslash in the search matches itself instead of escaping the next character (COMP-977)."""
+    _add_continuation_entry(created_case_file, "wildcard c:\\docs")
+
+    result = _list_continuation_entries(
+        client, auth_header_super_user, created_case_file, search_text="c:\\docs"
+    )
+
+    assert result.status_code == HTTPStatus.OK
+    assert [item["text"] for item in result.json["items"]] == ["wildcard c:\\docs"]

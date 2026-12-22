@@ -131,9 +131,9 @@ class ContinuationReport(BaseModelVersioned):
         """Get crs by case file id paginated."""
         query = cls.query.filter_by(case_file_id=case_file_id, is_deleted=False)
         if search_text:
-            query = query.filter(cls.text.ilike(f"%{search_text}%"))
+            query = query.filter(cls.text.icontains(search_text, autoescape=True))
         query = query.order_by(cls.date_created.desc())
-        pagination = query.paginate(page=page_no, per_page=page_size)
+        pagination = query.paginate(page=page_no, per_page=page_size, error_out=False)
         return pagination.items, pagination.total
 
     @classmethod

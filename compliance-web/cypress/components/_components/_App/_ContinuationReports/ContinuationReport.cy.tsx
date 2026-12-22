@@ -2,6 +2,9 @@ import ContinuationReport from "@/components/App/ContinuationReports/Continuatio
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { mount } from "cypress/react";
+import { AuthProvider } from "react-oidc-context";
+import { OidcConfig } from "@/utils/config";
+import { login } from "../../../../support/login";
 
 describe("ContinuationReport.cy.tsx", () => {
   const queryClient = new QueryClient();
@@ -20,9 +23,11 @@ describe("ContinuationReport.cy.tsx", () => {
       getParentRoute: () => rootRoute,
       path: '/',
       component: () => (
-        <QueryClientProvider client={queryClient}>
-          <ContinuationReport {...props} />
-        </QueryClientProvider>
+        <AuthProvider {...OidcConfig}>
+          <QueryClientProvider client={queryClient}>
+            <ContinuationReport {...props} />
+          </QueryClientProvider>
+        </AuthProvider>
       )
     });
     const routeTree = rootRoute.addChildren([indexRoute]);
@@ -60,4 +65,37 @@ describe("ContinuationReport.cy.tsx", () => {
     cy.get("[data-testid='CloseRoundedIcon']").should("exist").click();
     cy.get("#searchTextField").should("have.value", "");
   });
-}); 
+
+  it("goes back to page 1 when the search changes (COMP-977)", () => {
+    const entry = (id: number) => ({
+      id,
+      date_created: "2024-01-01T12:00:00Z",
+      rich_text: `<p>Entry ${id}</p>`,
+      text: `Entry ${id}`,
+      case_file_id: 123,
+      context_type: "INSPECTION",
+      context_id: 456,
+      created_by_user: { name: "John Doe", auth_user_guid: "user123", id: 1, is_active: true },
+      system_generated: true,
+      keys: [],
+      is_active: true,
+    });
+    cy.intercept("GET", /\/continuation-reports\?/, {
+      items: Array.from({ length: 10 }, (_, i) => entry(i + 1)),
+      total: 25,
+    }).as("list");
+    login("officer");
+    queryClient.clear();
+    mountWithRouter(defaultProps);
+
+    cy.wait("@list");
+    cy.get("[aria-label='Go to page 2']").click();
+    cy.wait("@list").its("request.query.page_no").should("eq", "2");
+
+    cy.get("#searchTextField").type("Entry");
+    cy.wait("@list").its("request.query").should((query) => {
+      expect(query.page_no).to.eq("1");
+      expect(query.search_text).to.eq("Entry");
+    });
+  });
+});
