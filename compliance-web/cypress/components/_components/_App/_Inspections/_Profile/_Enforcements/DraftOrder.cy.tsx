@@ -12,6 +12,7 @@ import OrderDrawer from "@/components/App/Inspections/Profile/Enforcements/Order
 import { Inspection } from "@/models/Inspection";
 import { InspectionOrder } from "@/models/InspectionOrder";
 import { InspectionRequirement } from "@/models/InspectionRequirement";
+import { InspectionWarningLetter } from "@/models/InspectionWarningLetter";
 import { StaffUser } from "@/models/Staff";
 import { useDrawer } from "@/store/drawerStore";
 import { useModal } from "@/store/modalStore";
@@ -149,6 +150,36 @@ describe("Draft Order", () => {
     });
   });
 
+  describe("IssueEnforcementModal, regular Order", () => {
+    it("refers to the issuance date, not the intended issuance date", () => {
+      mountWithProviders(
+        <IssueEnforcementModal
+          onSubmit={() => {}}
+          inspectionOrder={draftOrder({ is_draft: false })}
+        />
+      );
+
+      cy.contains("Issue Order?").should("be.visible");
+      cy.contains(
+        "If actual issue date is different from the issuance date, please update it below."
+      ).should("be.visible");
+    });
+  });
+
+  describe("IssueEnforcementModal, Warning Letter", () => {
+    it("keeps the intended issuance date text", () => {
+      mountWithProviders(
+        <IssueEnforcementModal
+          onSubmit={() => {}}
+          warningLetter={{ id: 60, warning_letter_number: "WL001" } as InspectionWarningLetter}
+        />
+      );
+
+      cy.contains("Issue Warning Letter?").should("be.visible");
+      cy.contains("different from the intended issuance date").should("be.visible");
+    });
+  });
+
   describe("IssueEnforcementModal, half-typed Response Due Date", () => {
     it("refuses to issue with a half-typed date", () => {
       mountWithProviders(
@@ -181,6 +212,12 @@ describe("Draft Order", () => {
         />
       );
     };
+
+    it("labels the date field Issuance Date", () => {
+      mountDrawer(draftOrder({ is_draft: false }));
+
+      cy.contains("label", /^Issuance Date$/).should("be.visible");
+    });
 
     it("shows Issue Draft Order once approved, and opens the issue modal", () => {
       mountDrawer(
