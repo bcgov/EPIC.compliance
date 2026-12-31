@@ -121,8 +121,8 @@ const IssueEnforcementModal: FC<IssueEnforcementModalProps> = ({
             <b>{inspectionOrder?.order_number || warningLetter?.warning_letter_number}</b>
           </Typography>
           <Typography variant="body2" mb={1.5}>
-            {isDraftOrder
-              ? "If the actual issue date is different from the issuance date, please update it below."
+            {inspectionOrder
+              ? "If actual issue date is different from the issuance date, please update it below."
               : "If actual issue date is different from the intended issuance date, please update it below."}
           </Typography>
           <ControlledDateField name="issueDate" label="Actual Issue Date" />

@@ -381,7 +381,7 @@ const OrderDrawer: React.FC<OrderDrawerProps> = ({
               <ControlledDateField
                 className="cy-intended-issuance-date"
                 name="intendedIssuanceDate"
-                label="Intended Issuance Date"
+                label="Issuance Date"
                 sx={{ width: "100%" }}
                 disabled={isOrderClosed}
               />
